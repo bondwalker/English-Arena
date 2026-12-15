@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { SALogo, SAIcon, SABlob, SATimerRing, SAConfetti, SARoomChip, TeamIcon, InGameQR, PlayersFooter, StressDots, QRDisplay, WoodenTile, Waveform, TeacherBtn } from "./ui.jsx";
 import { Leaderboard } from "./Leaderboard.jsx";
 import { QUESTION_BANK } from "../data/questions.js";
-import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
+import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, typedAnswerText, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
 
@@ -56,7 +56,8 @@ function HostReveal({ q, answers, players, onNext, nextLabel, onReplay, warmup, 
       : q.type === "hangman" ? q.word
         : q.type === "error_spotter" ? correctedSentence(q)
             : q.type === "rearrange" ? rearrangeAnswer(q)
-              : q.answer;
+              : q.type === "type_answer" ? typedAnswerText(q)
+                : q.answer;
   return (
     <div style={{ position: "fixed", inset: 0, background: "var(--sun)", color: "var(--on-light)", zIndex: 60, display: "flex", flexDirection: "column", padding: "clamp(1.5rem,4vw,3.5rem)", overflow: "hidden" }}>
       {letter && <div style={{ position: "absolute", left: "-2vw", top: "50%", transform: "translateY(-50%)", fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "50vh", color: "rgba(15,18,38,0.09)", lineHeight: 0.8, pointerEvents: "none", fontStyle: "italic" }}>{letter}</div>}
@@ -134,7 +135,7 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
   const songKey = q.type === "song_words" ? songSections(q).map(sec => sec.verse + ":" + (sec.real || []).join("|")).join("¦") : "";
   const songGrids = useMemo(() => songSections(q).map(sec => shuffle(songTiles(sec))), [songKey]);
   const shuffledRearrange = useMemo(() => q.type === "rearrange" ? shuffle((q.answer || "").replace(/[.?!]+$/, "").split(/\s+/).filter(Boolean)) : [], [q.question]);
-  const typeColors = { multiple_choice: "var(--tomato)", true_false: "var(--leaf)", error_spotter: "var(--tomato)", hangman: "var(--cobalt)", rearrange: "var(--sun)", story_builder: "var(--plum)", fill_idiom: "var(--sun)", word_match: "var(--aqua)", odd_one_out: "var(--tomato)", stress_battle: "var(--cobalt)" };
+  const typeColors = { multiple_choice: "var(--tomato)", true_false: "var(--leaf)", error_spotter: "var(--tomato)", hangman: "var(--cobalt)", rearrange: "var(--sun)", story_builder: "var(--plum)", fill_idiom: "var(--sun)", word_match: "var(--aqua)", odd_one_out: "var(--tomato)", stress_battle: "var(--cobalt)", type_answer: "var(--plum)" };
   const tc = typeColors[q.type] || "var(--tomato)";
   const isSong = q.type === "song_words"; // songs have no timer: the teacher reveals at the end of the song
   const urgent = !isSong && timeLeft <= 5 && !paused;
@@ -198,7 +199,7 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
         <div className="flex gap-2 items-center">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 14px 5px 8px", background: tc, color: "var(--on-dark)", borderRadius: 999, fontSize: 13, fontWeight: 700 }}>
             <SAIcon name={q.type === "spot_sentence" ? "error_spotter" : q.type} size={14} color="var(--on-dark)" />
-            <span>{({ error_spotter: "find the mistake", spot_sentence: "find the mistake" }[q.type]) || q.type.replace(/_/g, " ")}</span>
+            <span>{({ error_spotter: "find the mistake", spot_sentence: "find the mistake", type_answer: "type the answer" }[q.type]) || q.type.replace(/_/g, " ")}</span>
           </div>
           {topic && <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.08em", color: th.accent, textTransform: "uppercase", fontWeight: 700 }}><span style={{ fontSize: "1rem" }}>{th.emoji}</span>{topic}</span>}
           {q._warmup && <span className="badge" style={{ background: "rgba(255,206,71,0.15)", color: "var(--sun)", border: "1px solid rgba(255,206,71,0.3)" }}>WARM UP</span>}
@@ -353,7 +354,14 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
               ))}
             </div>
           </div>
+          {q.allowNoMistake && (
+            <div style={{ marginTop: "0.9rem", textAlign: "center", padding: "0.8rem 1rem", border: "2.5px solid var(--leaf)", borderRadius: 14, background: "var(--paper)", fontFamily: "'DM Sans',sans-serif", fontWeight: 800, fontSize: "clamp(1.1rem,2vw,1.5rem)", color: "var(--leaf)" }}>…or is there ✓ No mistake?</div>
+          )}
         </div>
+      )}
+
+      {q.type === "type_answer" && (
+        <div style={{ maxWidth: 680, margin: "0 auto", padding: "1.4rem 1.6rem", border: "2.5px dashed var(--plum)", borderRadius: 18, background: "var(--paper)", textAlign: "center", fontFamily: "'DM Sans',sans-serif", fontWeight: 700, fontSize: "clamp(1.2rem,2.2vw,1.7rem)", color: "var(--plum)" }}>⌨️ Type your answer on your device</div>
       )}
 
     </div>

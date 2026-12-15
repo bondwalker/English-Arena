@@ -9298,6 +9298,45 @@ export const QUESTION_BANK = {
       {type:"multiple_choice",question:"Choose the best topic sentence: \"________ He cooks dinner for his family every night. On weekends, he tries new recipes from around the world.\"",options:["David enjoys cooking.", "David's family is very big."],answer:"David enjoys cooking.",explanation:"The paragraph is about cooking. The size of his family is not mentioned."},
       {type:"multiple_choice",question:"Choose the best topic sentence: \"________ The puppy chewed her shoes and dug holes in the garden. Then it ate the cake on the kitchen table!\"",options:["Their new puppy is very naughty.", "Their new puppy is very well behaved."],answer:"Their new puppy is very naughty.",explanation:"All the sentences show bad behaviour, so 'naughty' is the main idea. 'Well behaved' is the opposite."},
   ]},
+  // NAT11022008 – Use digital technology to support English learning (B1–B2, online class)
+  "digital_detectives": { label: "Digital Detectives", questions: [
+      // Multiple choice
+      {type:"multiple_choice",question:"Which one is hardware?",options:["Microsoft Word","a tablet","Google Translate","a dictionary app"],answer:"a tablet",explanation:"Hardware is a thing you can touch. The others are software."},
+      {type:"multiple_choice",question:"Which one is software?",options:["headphones","a webcam","Read&Write","a smart TV"],answer:"Read&Write",explanation:"Read&Write is a program. The others are hardware you can touch."},
+      {type:"multiple_choice",question:"What do you need to use the internet on the bus?",options:["a charger","a data plan","a webcam","a keyboard"],answer:"a data plan",explanation:"Away from Wi-Fi, your phone uses mobile data from your data plan."},
+      {type:"multiple_choice",question:"\"Two-factor authentication\" means…",options:["two passwords","your password + a code from your phone","two computers","two accounts"],answer:"your password + a code from your phone",explanation:"You prove it's you in two ways: something you know and something you have."},
+      {type:"multiple_choice",question:"A good learning goal is…",options:["\"English.\"","\"Job.\"","\"I want to improve my writing so that I can study nursing at TAFE.\""],answer:"\"I want to improve my writing so that I can study nursing at TAFE.\"",explanation:"A good goal says what you want to improve and why."},
+      {type:"multiple_choice",question:"Which prompt is best for an AI tutor?",options:["\"grammar\"","\"fix this\"","\"Act as an English teacher. Explain the present perfect for a B1 learner with 3 examples.\""],answer:"\"Act as an English teacher. Explain the present perfect for a B1 learner with 3 examples.\"",explanation:"A clear prompt gives a role, a topic, your level and what you want."},
+      {type:"multiple_choice",question:"Your bank sends a text asking for your password. You should…",options:["reply with it","click the link","delete it and call the number on your card"],answer:"delete it and call the number on your card",explanation:"It's probably a scam. Use the number on your card, not the one in the text."},
+      // True / False
+      {type:"true_false",question:"A website is the same as software.",answer:"False",explanation:"In this project, websites are not software."},
+      {type:"true_false",question:"\"Fluffy\" is a strong password.",answer:"False",explanation:"Your pet's name is easy to guess."},
+      {type:"true_false",question:"AI can make mistakes, so you should check important information.",answer:"True",explanation:"AI is helpful, but always check important facts."},
+      {type:"true_false",question:"Banks often ask for your password by text message.",answer:"False",explanation:"Banks don't ask for your password by text. A text like this is a scam."},
+      {type:"true_false",question:"\"MyLlamaEats3Pizzas!AtNight\" is a strong password.",answer:"True",explanation:"It's long, with numbers and symbols."},
+      {type:"true_false",question:"You can share personal details with an AI chatbot.",answer:"False",explanation:"Protect your privacy. Don't share personal details."},
+      // Odd one out
+      {type:"odd_one_out",question:"Which one does not belong?",options:["laptop","tablet","smartphone","Microsoft Word"],answer:"Microsoft Word",explanation:"Microsoft Word is software. The others are hardware."},
+      {type:"odd_one_out",question:"Which one does not belong?",options:["Google Translate","Read&Write","headphones","a dictionary app"],answer:"headphones",explanation:"Headphones are hardware. The others are software."},
+      {type:"odd_one_out",question:"Which one does not belong?",options:["scam","virus","phishing","back up"],answer:"back up",explanation:"Backing up keeps you safe. The others are online dangers."},
+      // Word match
+      {type:"word_match",question:"Match the words with their meanings:",pairs:[{word:"scam",meaning:"a trick to steal your money"},{word:"browser",meaning:"the program you use to open websites"}],answer:"match_all_correct",explanation:"Chrome, Safari and Edge are browsers. Watch out for scams!"},
+      {type:"word_match",question:"Match the words with their meanings:",pairs:[{word:"download",meaning:"copy something from the internet to your device"},{word:"prompt",meaning:"the instruction you type for the AI"}],answer:"match_all_correct",explanation:"You download apps, and you type prompts for the AI."},
+      {type:"word_match",question:"Match the words with their meanings:",pairs:[{word:"suspicious",meaning:"strange, maybe dangerous"},{word:"back up",meaning:"save a copy of your files"}],answer:"match_all_correct",explanation:"Don't open suspicious links, and back up your files."},
+      // Find the mistake (allowNoMistake adds a "No mistake" button)
+      {type:"error_spotter",question:"Find the mistake:",sentence:"Yesterday, I have downloaded a new app.",errorWord:"have",answer:"",allowNoMistake:true,explanation:"With 'yesterday', use the past simple: 'I downloaded'."},
+      {type:"error_spotter",question:"Find the mistake:",sentence:"The app helped me improve my pronunciation and it is free.",errorWord:"no mistake",answer:"",allowNoMistake:true,explanation:"No mistake! This sentence is correct."},
+      {type:"error_spotter",question:"Find the mistake:",sentence:"I found it very useful because it help me with my spelling.",errorWord:"help",answer:"helps",allowNoMistake:true,explanation:"'It' needs -s in the present simple: 'it helps me'."},
+      {type:"error_spotter",question:"Find the mistake:",sentence:"Dont click suspicious links.",errorWord:"Dont",answer:"Don't",allowNoMistake:true,explanation:"'Don't' needs an apostrophe: do + not = don't."},
+      // Word order
+      {type:"rearrange",question:"Put the words in order:",words:["useful","I","very","the","found","app"],answer:"I found the app very useful",explanation:"I + found + the app + very useful."},
+      {type:"rearrange",question:"Put the words in order:",words:["helped","it","me","improve","to","my","writing"],answer:"it helped me to improve my writing",explanation:"help + someone + to + verb."},
+      {type:"rearrange",question:"Put the words in order:",words:["password","never","your","share"],answer:"never share your password",explanation:"Instructions start with the verb: 'Never share…'."},
+      // Type the answer
+      {type:"type_answer",question:"Name one piece of hardware for learning English.",answer:"laptop",accept:["computer","laptop","tablet","smartphone","phone","smart TV","headphones","webcam"],explanation:"Hardware is a thing you can touch, like a laptop or headphones."},
+      {type:"type_answer",question:"Type a linking word to show a problem: \"___, it needs a lot of data.\"",answer:"However",explanation:"'However' shows a problem or a different idea."},
+      {type:"type_answer",question:"Fill the gap: \"First, I open the ___. Then, I type the website address.\"",answer:"browser",accept:["browser","web browser"],explanation:"You open a browser, like Chrome or Safari, to visit websites."},
+  ]},
   // Songs: only the title, artist and short word lists are stored, never the lyrics.
   // Waltzing Matilda (Banjo Paterson, 1895) is in the public domain.
   "song_waltzing_matilda": { label: "Waltzing Matilda — Banjo Paterson", song: true, questions: [

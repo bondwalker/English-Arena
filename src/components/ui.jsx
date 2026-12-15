@@ -44,6 +44,7 @@ const SA_ICONS = {
   stress_battle: ({s,c}) => <SAIconWrap size={s} color={c}><circle cx="6" cy="12" r="2" /><circle cx="12" cy="12" r="3.5" fill={c} stroke={c} /><circle cx="18" cy="12" r="2" /></SAIconWrap>,
   idiom:    ({s,c}) => <SAIconWrap size={s} color={c}><path d="M4 5 H17 A3 3 0 0 1 20 8 V13 A3 3 0 0 1 17 16 H10 L6 20 V16 A2 2 0 0 1 4 14 V8 A3 3 0 0 1 4 5 Z" /><path d="M8 10 L8.5 11 L9 10 M11 10 L11.5 11 L12 10 M14 10 L14.5 11 L15 10" strokeWidth="1.2" /></SAIconWrap>,
   fill_idiom: ({s,c}) => <SAIconWrap size={s} color={c}><path d="M4 5 H17 A3 3 0 0 1 20 8 V13 A3 3 0 0 1 17 16 H10 L6 20 V16 A2 2 0 0 1 4 14 V8 A3 3 0 0 1 4 5 Z" /><path d="M8 10 L8.5 11 L9 10 M11 10 L11.5 11 L12 10 M14 10 L14.5 11 L15 10" strokeWidth="1.2" /></SAIconWrap>,
+  type_answer: ({s,c}) => <SAIconWrap size={s} color={c}><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10 L6.5 10 M10 10 L10.5 10 M14 10 L14.5 10 M18 10 L18.5 10 M8 14 L16 14" /></SAIconWrap>,
   story_builder: ({s,c}) => <SAIconWrap size={s} color={c}><path d="M4 5 L4 19 Q4 21 6 21 L18 21 Q20 21 20 19 L20 7 Q20 5 18 5 Z" /><path d="M4 5 Q6 4 12 5 Q18 4 20 5" /><path d="M8 11 L16 11 M8 14 L13 14" /></SAIconWrap>,
   fire:     ({s,c}) => <SAIconWrap size={s} color={c}><path d="M12 22 Q5 19 5 13 Q5 9 8 6 Q8 9 11 9 Q11 4 14 2 Q13 7 17 9 Q19 11 19 14 Q19 19 12 22 Z" fill={c} stroke="none" /></SAIconWrap>,
   bolt:     ({s,c}) => <SAIconWrap size={s} color={c}><path d="M13 2 L4 13 L11 13 L10 22 L20 11 L13 11 Z" fill={c} stroke="none" /></SAIconWrap>,
