@@ -48,6 +48,7 @@ export const TOPIC_THEME = {
   paragraphs:            { accent: "var(--sun)",    emoji: "🧩", label: "Paragraphs" },
   paraphrasing:          { accent: "var(--cobalt)", emoji: "🔄", label: "Paraphrasing" },
   topic_sentences:       { accent: "var(--aqua)",   emoji: "🔑", label: "Topic Sentences" },
+  digital_detectives:    { accent: "var(--cobalt)", emoji: "🕵️", label: "Digital Detectives" },
   song_waltzing_matilda: { accent: "var(--sun)",    emoji: "🎵", label: "Waltzing Matilda — Banjo Paterson" },
   song_fix_you:          { accent: "var(--cobalt)", emoji: "🎵", label: "Fix You — Coldplay" },
   song_pretty_amazing_grace: { accent: "var(--plum)", emoji: "🎵", label: "Pretty Amazing Grace — Neil Diamond" },
@@ -189,7 +190,8 @@ export const storyInOrder = (q) =>
 
 // Review/summary line — the correct answer, human-readable per type
 export const reviewAnswer = (q) =>
-  q.type === "stress_battle"
+  q.type === "type_answer" ? typedAnswerText(q)
+  : q.type === "stress_battle"
     ? `${Array.isArray(q.parts) ? `${stressBreakdown(q.parts, q.stressed)} — ` : ""}stress on ${ordinal(q.stressed)} syllable`
     : q.type === "hangman" ? q.word
       : q.type === "error_spotter" ? correctedSentence(q)
@@ -219,6 +221,7 @@ export const GAME_MODES = [
   { v: "story_builder",  label: "📖 Story Builder",    desc: "Arrange a story" },
   { v: "word_match",     label: "🃏 Word Match",       desc: "Vocab matching" },
   { v: "odd_one_out",    label: "🎯 Odd One Out",      desc: "The word that doesn't fit" },
+  { v: "type_answer",    label: "⌨️ Type the Answer",  desc: "Type a word or phrase" },
   { v: "song_words",     label: "🎵 Song Words",       desc: "Tap the words you hear" },
   { v: "stress_battle",  label: "⚡ Stress Battle",   desc: "Word stress A/B" },
 ];
@@ -253,9 +256,21 @@ export function checkAnswer(given, q) {
     return given.trim() === correct3;
   }
   if (q.type === "error_spotter") return n(given) === n(q.errorWord);
+  if (q.type === "type_answer") {
+    // Ignore case, punctuation, extra spaces and a leading "a/an/the" ("a laptop" = "laptop").
+    const t = s => n(s).replace(/\s+/g, " ").replace(/^(a|an|the) /, "");
+    return [q.answer, ...(q.accept || [])].some(a => t(given) === t(a));
+  }
   if (q.type === "hangman") return n(given) === n(q.word);
   return n(given) === n(q.answer);
 }
+
+// Type the Answer: every accepted answer, for the answer screens ("laptop / tablet / …").
+export const typedAnswerText = (q) => (q.accept && q.accept.length ? q.accept : [q.answer]).join(" / ");
+
+// Find the Mistake: questions marked allowNoMistake show a "No mistake" button.
+// A correct sentence uses errorWord "no mistake", which the button sends.
+export const NO_MISTAKE = "no mistake";
 
 // "Find the mistake" (spot_sentence) shows only TWO options — the sentence
 // with the mistake plus one correct sentence — rather than four, so it's less
@@ -275,6 +290,7 @@ export function getTimeLimit(q) {
   if (q.type === "hangman") return 45;
   if (q.type === "story_builder") return q.fullStory ? (storyCardCount(q) >= 6 ? 90 : 60) : 50;
   if (q.type === "rearrange") return 40;
+  if (q.type === "type_answer") return 35;
   if (q.type === "spot_sentence") return 35;
   if (q.type === "odd_one_out") return 20;
   return 25;

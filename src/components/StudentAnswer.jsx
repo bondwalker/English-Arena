@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { StressDots, WoodenTile, Waveform, RedInkUnderline, MatchConnector } from "./ui.jsx";
 import { readFont, writeFont } from "../lib/storage.js";
-import { OPT_COLORS, ordinal, shuffle, spotOptions, storyCardCount, songTiles, songSections, songTapKey } from "../lib/utils.js";
+import { OPT_COLORS, ordinal, shuffle, spotOptions, storyCardCount, songTiles, songSections, songTapKey, NO_MISTAKE } from "../lib/utils.js";
 
 const OPT_LETTERS = ["A", "B", "C", "D"];
 
@@ -47,6 +47,11 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
     if (solved) onAnswer(q.word);
     else if (wrong >= HANGMAN_LIVES) onAnswer("");
   }, [guessed, q, myAnswer]);
+
+  // Type the Answer: the text box starts empty for every new question.
+  const [typed, setTyped] = useState("");
+  useEffect(() => { setTyped(""); }, [q.question]);
+  const submitTyped = () => { if (!answered && typed.trim()) onAnswer(typed.trim()); };
 
   const submitRearranged = () => { if (rearranged.length) onAnswer(rearranged.join(" ")); };
   const storyCount = q.type === "story_builder" ? storyCardCount(q) : 0;
@@ -153,7 +158,25 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
               })}
             </div>
           </div>
-          {myAnswer && <p style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "var(--tomato)" }}>Selected: <strong>{myAnswer}</strong></p>}
+          {q.allowNoMistake && (
+            <button disabled={answered} className="sa-pressable" onClick={() => onAnswer(NO_MISTAKE)}
+              style={{ marginTop: "0.8rem", width: "100%", padding: "0.8rem 1rem", borderRadius: 12, cursor: answered ? "default" : "pointer", fontFamily: "'DM Sans',sans-serif", fontWeight: 800, fontSize: "1.15rem",
+                border: "2.5px solid var(--leaf)", background: myAnswer === NO_MISTAKE ? "var(--leaf)" : "var(--paper)", color: myAnswer === NO_MISTAKE ? "#fff" : "var(--leaf)", opacity: answered && myAnswer !== NO_MISTAKE ? 0.35 : 1 }}>
+              ✓ No mistake
+            </button>
+          )}
+          {myAnswer && myAnswer !== NO_MISTAKE && <p style={{ marginTop: "0.5rem", fontSize: "0.82rem", color: "var(--tomato)" }}>Selected: <strong>{myAnswer}</strong></p>}
+        </div>
+      )}
+
+      {q.type === "type_answer" && (
+        <div>
+          <form onSubmit={e => { e.preventDefault(); submitTyped(); }} style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+            <input type="text" value={answered ? String(myAnswer) : typed} disabled={answered} onChange={e => setTyped(e.target.value)}
+              placeholder="Type your answer…" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={60}
+              style={{ width: "100%", padding: "0.9rem 1rem", borderRadius: 12, border: "2px solid var(--line)", background: "var(--paper)", color: "var(--ink)", fontFamily: "'DM Sans',sans-serif", fontWeight: 700, fontSize: "1.3rem" }} />
+            {!answered && <button type="submit" className="btn btn-teal btn-full" disabled={!typed.trim()}>Submit →</button>}
+          </form>
         </div>
       )}
 
