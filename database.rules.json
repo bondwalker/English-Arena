@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-Z0-9]{4,8}$/)",
+        "players": {
+          "$name": { ".validate": "$name.length > 0 && $name.length <= 30" }
+        },
+        "answers": {
+          "$name": { ".validate": "$name.length > 0 && $name.length <= 30" }
+        }
+      }
+    }
+  }
+}
