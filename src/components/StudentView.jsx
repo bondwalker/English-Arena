@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
+import { PhoneBet, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { isBoss, hitFor } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
@@ -47,6 +49,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         write({ ...s, players: { ...(s.players || {}), [name.trim()]: playerData } });
       }
 
+      setName(name.trim()); // answers are saved under this name, so it must match the player exactly
       setRoom({ ...s, players: { ...(s.players || {}), [name.trim()]: playerData } });
       setStep("waiting");
     } catch {
@@ -60,6 +63,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
     if (step === "join" || !room?.code) return;
     const handleUpdate = (s) => {
       if (!s) return;
+      if (s.phase === "bet") lastQRef.current = -1; // Boss Battle: a fresh question comes next
       if (s.phase === "question" && s.qIndex !== lastQRef.current) {
         lastQRef.current = s.qIndex;
         setMyAnswer(null); setShowResult(false);
@@ -72,7 +76,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       }
       lastPhaseRef.current = s.phase;
       setRoom(s);
-      if (["question", "reveal", "leaderboard", "end"].includes(s.phase)) setStep("playing");
+      if (["question", "reveal", "leaderboard", "end", "bet", "boss"].includes(s.phase)) setStep("playing");
       else if (s.phase === "lobby") setStep("waiting");
     };
     if (db) return listenRoom(room.code, handleUpdate);
@@ -91,6 +95,14 @@ export default function StudentView({ onBack, initialCode = "" }) {
     }
     const s = read();
     if (s) write({ ...s, answers: { ...(s.answers || {}), [name]: entry } });
+  };
+
+  // Boss Battle: save the energy card this student chose
+  const submitBet = (bet) => {
+    if (room?.phase !== "bet" || room.bets?.[name]) return;
+    if (db) { set(ref(db, `rooms/${room.code}/bets/${name}`), bet).catch(() => {}); return; }
+    const s = read();
+    if (s) write({ ...s, bets: { ...(s.bets || {}), [name]: bet } });
   };
 
   if (step === "join") return (
@@ -154,6 +166,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const myScore = myData.score || 0;
   const myTeam = myData.team ? TEAMS.find(t => t.id === myData.team) : null;
   const wasCorrect = q && myAnswer !== null ? checkAnswer(myAnswer, q) : false;
+  const boss = isBoss(room) && !q?._warmup; // warm-up questions are the same in every mode
   const teamScores = getTeamScores(room || {});
   const sorted = Object.entries(room?.players || {}).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   const myPos = sorted.findIndex(([n]) => n === name);
@@ -161,7 +174,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
   return (
     <div style={{ minHeight: "100vh", maxWidth: 460, margin: "0 auto", padding: "1.2rem", display: "flex", flexDirection: "column" }}>
       {/* Header — hidden on leaderboard/end (those stand alone) */}
-      {!["leaderboard", "end"].includes(phase) && (
+      {!["leaderboard", "end", "bet", "boss"].includes(phase) && (
       <div className="flex justify-between items-center mb-3" style={{ gap: "0.6rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
           <SABlob name={name} size={38} color={myTeam?.color} />
@@ -178,14 +191,20 @@ export default function StudentView({ onBack, initialCode = "" }) {
             <span style={{ fontSize: "1rem", fontWeight: 900, marginLeft: 1 }}>{bigText ? "−" : "+"}</span>
           </button>
           <div style={{ background: "var(--sun)", color: "var(--on-light)", borderRadius: 12, padding: "0.4rem 0.9rem", textAlign: "right", lineHeight: 1 }}>
-            <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.55rem", letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7, marginBottom: "0.15rem" }}>Score</div>
+            <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.55rem", letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7, marginBottom: "0.15rem" }}>{boss ? "Damage" : "Score"}</div>
             <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.35rem" }}><SARollingNumber value={myScore} /></div>
           </div>
         </div>
       </div>
       )}
 
-      {phase === "leaderboard" || phase === "end" ? (
+      {phase === "bet" ? (
+        <PhoneBet room={room} name={name} onBet={submitBet} />
+      ) : phase === "boss" ? (
+        <PhoneBossRound room={room} name={name} />
+      ) : phase === "end" && isBoss(room) ? (
+        <PhoneBossEnd room={room} name={name} />
+      ) : phase === "leaderboard" || phase === "end" ? (
         <StudentLeaderboard room={room} name={name} showReview={showReview} setShowReview={setShowReview} />
       ) : phase === "warmup_done" ? (
         <div style={{ position: "fixed", inset: 0, background: "var(--leaf)", color: "var(--on-light)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "0.9rem" }}>
@@ -209,7 +228,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
                   <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1rem", lineHeight: 1.1 }}>Question {room.qIndex + 1} of {room.questions.length}</div>
                   <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>{typeLabel}</div>
                 </div>
-                {mult > 1 && (
+                {boss && <span style={{ flexShrink: 0, background: "#ff3d8f", color: "var(--on-light)", borderRadius: 999, padding: "0.35rem 0.8rem", fontWeight: 800, fontSize: "0.95rem" }}>Hit: {hitFor(room, name).toLocaleString()}</span>}
+                {!boss && mult > 1 && (
                   <div style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, border: "1.5px solid var(--sun)", borderRadius: 999, padding: "0.35rem 0.7rem 0.35rem 0.5rem" }}>
                     <span style={{ width: 16, height: 16, borderRadius: "50%", background: "var(--tomato)", display: "inline-block" }} />
                     <span style={{ color: "var(--sun)", fontWeight: 800, fontSize: "0.9rem" }}>×{mult}</span>
@@ -240,7 +260,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         const accent = win ? "var(--leaf)" : "var(--tomato)";
         const headline = isSong ? (wasCorrect ? "Perfect!" : tally.points > 0 ? "Nice listening!" : "Keep listening!")
           : !answered ? "Time's up!" : wasCorrect ? "Correct!" : "Missed!";
-        const sub = isSong ? `+${tally.points} points · ${tally.real} of ${tally.totalReal} real words, ${tally.fake} fake`
+        const sub = boss ? phoneHit(room, name, win, answered) : isSong ? `+${tally.points} points · ${tally.real} of ${tally.totalReal} real words, ${tally.fake} fake`
           : !answered ? "No answer this round." : wasCorrect ? `+${(streak >= 2 ? 1250 : 1000).toLocaleString()} points${streak >= 2 ? " · on a streak!" : ""}` : "Streak ended.";
         const ansText = q ? (
           q.type === "word_match" ? "Match all pairs correctly"
@@ -310,8 +330,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
               </div>
             )}
             <div style={{ marginTop: "1.6rem", background: "var(--cream)", borderRadius: 16, padding: "0.9rem 2rem", minWidth: 200, boxShadow: "0 0 0 3px rgba(253,243,221,0.35)" }}>
-              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.62rem", letterSpacing: "0.14em", color: accent, textTransform: "uppercase", marginBottom: "0.15rem" }}>Your score</div>
-              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : myScore).toLocaleString()}</div>
+              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.62rem", letterSpacing: "0.14em", color: accent, textTransform: "uppercase", marginBottom: "0.15rem" }}>{boss ? "Your damage" : "Your score"}</div>
+              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : boss && win ? myScore + hitFor(room, name) : myScore).toLocaleString()}</div>
             </div>
           </div>
         );
