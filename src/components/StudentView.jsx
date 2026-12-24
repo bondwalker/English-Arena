@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
-import { PhoneBet, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
-import { isBoss, hitFor } from "../lib/boss.js";
+import { PhoneIntro, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
@@ -25,6 +25,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const [matchState, setMatchState] = useState({ sel: null, matched: {} });
   const [guessed, setGuessed] = useState([]);
   const [joining, setJoining] = useState(false);
+  const [bet, setBet] = useState(null); // Boss Battle: the energy card chosen for this question
+  const sentRef = useRef(null); // the last answer sent, in case it needs sending again
   const lastQRef = useRef(-1);
   const lastPhaseRef = useRef("");
 
@@ -63,10 +65,10 @@ export default function StudentView({ onBack, initialCode = "" }) {
     if (step === "join" || !room?.code) return;
     const handleUpdate = (s) => {
       if (!s) return;
-      if (s.phase === "bet") lastQRef.current = -1; // Boss Battle: a fresh question comes next
+      if (isBoss(s) && ["intro", "boss", "leaderboard"].includes(s.phase)) lastQRef.current = -1; // Boss Battle: a fresh question comes next
       if (s.phase === "question" && s.qIndex !== lastQRef.current) {
         lastQRef.current = s.qIndex;
-        setMyAnswer(null); setShowResult(false);
+        setMyAnswer(null); setBet(null); setShowResult(false);
         setRearranged([]); setUsedIdx([]);
         setStoryOrder([]); setMatchState({ sel: null, matched: {} }); setGuessed([]);
       }
@@ -76,7 +78,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       }
       lastPhaseRef.current = s.phase;
       setRoom(s);
-      if (["question", "reveal", "leaderboard", "end", "bet", "boss"].includes(s.phase)) setStep("playing");
+      if (["question", "reveal", "leaderboard", "end", "intro", "boss"].includes(s.phase)) setStep("playing");
       else if (s.phase === "lobby") setStep("waiting");
     };
     if (db) return listenRoom(room.code, handleUpdate);
@@ -87,8 +89,11 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const submitAnswer = (ans) => {
     // Song Words keeps sending the growing list of tapped words; everything else answers once
     if (myAnswer !== null && room?.currentQ?.type !== "song_words") return;
+    const boss = isBoss(room) && !room?.currentQ?._warmup;
+    if (boss && !bet) return;
     setMyAnswer(ans);
-    const entry = { v: ans, ts: Date.now() };
+    const entry = { v: ans, ts: Date.now(), ...(boss ? { bet } : {}) };
+    if (boss) sentRef.current = { entry, qIndex: room.qIndex };
     if (db && room?.code) {
       set(ref(db, `rooms/${room.code}/answers/${name}`), entry).catch(() => {});
       return;
@@ -97,13 +102,18 @@ export default function StudentView({ onBack, initialCode = "" }) {
     if (s) write({ ...s, answers: { ...(s.answers || {}), [name]: entry } });
   };
 
-  // Boss Battle: save the energy card this student chose
-  const submitBet = (bet) => {
-    if (room?.phase !== "bet" || room.bets?.[name]) return;
-    if (db) { set(ref(db, `rooms/${room.code}/bets/${name}`), bet).catch(() => {}); return; }
-    const s = read();
-    if (s) write({ ...s, bets: { ...(s.bets || {}), [name]: bet } });
-  };
+  // Boss Battle: the teacher's screen saves the room every second, and once in a while that can wipe
+  // an answer that arrives at the same moment. If ours has gone missing, send it once more.
+  useEffect(() => {
+    const sent = sentRef.current;
+    if (!db || !isBoss(room) || room.phase !== "question" || myAnswer === null || !sent) return;
+    if (sent.again || sent.qIndex !== room.qIndex || room.answers?.[name]) return;
+    const t = setTimeout(() => {
+      sent.again = true;
+      set(ref(db, `rooms/${room.code}/answers/${name}`), sent.entry).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [myAnswer, room?.phase, room?.qIndex, !!room?.answers?.[name]]);
 
   if (step === "join") return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1.5rem", maxWidth: 430, margin: "0 auto" }}>
@@ -174,7 +184,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
   return (
     <div style={{ minHeight: "100vh", maxWidth: 460, margin: "0 auto", padding: "1.2rem", display: "flex", flexDirection: "column" }}>
       {/* Header — hidden on leaderboard/end (those stand alone) */}
-      {!["leaderboard", "end", "bet", "boss"].includes(phase) && (
+      {!["leaderboard", "end", "intro", "boss"].includes(phase) && (
       <div className="flex justify-between items-center mb-3" style={{ gap: "0.6rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
           <SABlob name={name} size={38} color={myTeam?.color} />
@@ -198,8 +208,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
       </div>
       )}
 
-      {phase === "bet" ? (
-        <PhoneBet room={room} name={name} onBet={submitBet} />
+      {phase === "intro" ? (
+        <PhoneIntro room={room} />
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (
@@ -215,7 +225,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         </div>
       ) : phase === "question" && q ? (
         <div style={{ zoom: bigText ? 1.3 : 1, flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
-          {(() => {
+          {boss ? <PhoneBattleBar room={room} /> : (() => {
             const total = getTimeLimit(q);
             const isSong = q.type === "song_words";
             const urgent = !isSong && room.timeLeft <= 5 && !room.paused;
@@ -228,8 +238,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
                   <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1rem", lineHeight: 1.1 }}>Question {room.qIndex + 1} of {room.questions.length}</div>
                   <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>{typeLabel}</div>
                 </div>
-                {boss && <span style={{ flexShrink: 0, background: "#ff3d8f", color: "var(--on-light)", borderRadius: 999, padding: "0.35rem 0.8rem", fontWeight: 800, fontSize: "0.95rem" }}>Hit: {hitFor(room, name).toLocaleString()}</span>}
-                {!boss && mult > 1 && (
+                {mult > 1 && (
                   <div style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 5, border: "1.5px solid var(--sun)", borderRadius: 999, padding: "0.35rem 0.7rem 0.35rem 0.5rem" }}>
                     <span style={{ width: 16, height: 16, borderRadius: "50%", background: "var(--tomato)", display: "inline-block" }} />
                     <span style={{ color: "var(--sun)", fontWeight: 800, fontSize: "0.9rem" }}>×{mult}</span>
@@ -244,6 +253,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
             storyOrder={storyOrder} setStoryOrder={setStoryOrder}
             matchState={matchState} setMatchState={setMatchState}
             guessed={guessed} setGuessed={setGuessed}
+            locked={boss && !bet}
+            betPanel={boss ? <BetPanel room={room} player={myData} bet={bet} answered={myAnswer !== null} onBet={v => { if (myAnswer === null && cardsLeft(room, myData, v) > 0) setBet(v); }} /> : null}
             room={room} />
         </div>
       ) : null}

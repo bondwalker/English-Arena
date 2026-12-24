@@ -5,7 +5,7 @@ import { OPT_COLORS, ordinal, shuffle, spotOptions, storyCardCount, songTiles, s
 
 const OPT_LETTERS = ["A", "B", "C", "D"];
 
-export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged, usedIdx, setUsedIdx, storyOrder, setStoryOrder, matchState, setMatchState, guessed, setGuessed, room }) {
+export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged, usedIdx, setUsedIdx, storyOrder, setStoryOrder, matchState, setMatchState, guessed, setGuessed, room, betPanel, locked = false }) {
   const answered = myAnswer !== null;
   const [bigText, setBigText] = useState(() => readFont());
   const toggleFont = () => { const n = !bigText; setBigText(n); writeFont(n); };
@@ -80,6 +80,9 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
     <div style={{ display: "flex", flexDirection: "column", ...(answered ? {} : { flex: 1, minHeight: 0 }) }}>
       <h2 style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "clamp(1.6rem,5vw,2.2rem)", lineHeight: 1.25, marginBottom: "1.2rem", color: "var(--ink)" }}>{q.type === "hangman" ? q.hint : q.question}</h2>
 
+      {betPanel}
+      {/* Boss Battle: the answers wait until a bet is made */}
+      <div ref={el => { if (el) el.inert = locked; }} style={{ display: "flex", flexDirection: "column", ...(answered ? {} : { flex: 1, minHeight: 0 }), opacity: locked ? 0.35 : 1, transition: "opacity 0.2s" }}>
       {q.type === "multiple_choice" && q.options && (
         <div className="opt-grid" style={{ flex: 1, gridAutoRows: "1fr" }}>
           {q.options.map((opt, i) => (
@@ -398,6 +401,7 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
       )}
 
       {answered && q.type !== "song_words" && <p style={{ textAlign: "center", color: "var(--muted)", marginTop: "1rem", fontSize: "0.82rem", fontFamily: "'JetBrains Mono',monospace" }}>Submitted — waiting for others…</p>}
+      </div>
     </div>
   );
 }

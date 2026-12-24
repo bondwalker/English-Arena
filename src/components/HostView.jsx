@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { SALogo, SAIcon, SABlob, SATimerRing, SAConfetti, SARoomChip, TeamIcon, InGameQR, PlayersFooter, StressDots, QRDisplay, WoodenTile, Waveform, TeacherBtn } from "./ui.jsx";
 import { Leaderboard } from "./Leaderboard.jsx";
-import { BossStrip, HostBet, HostBossRound, HostBossEnd } from "./Boss.jsx";
-import { isBoss, newBoss, scoreBossRound, reviveBoss } from "../lib/boss.js";
+import { BossStrip, HostIntro, HostBossRound, HostBossEnd } from "./Boss.jsx";
+import { isBoss, newBoss, scoreBossRound, reviveBoss, BET_SECONDS } from "../lib/boss.js";
 import { QUESTION_BANK } from "../data/questions.js";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
@@ -432,13 +432,12 @@ export default function HostView({ onBack }) {
       const id = setInterval(() => {
         const s = read();
         if (!s || s.code !== code) return;
-        const np = s.players || {}, na = s.answers || {}, nb = s.bets || {};
+        const np = s.players || {}, na = s.answers || {};
         const answersStale = Object.keys(na).length > 0 && Date.now() - lastAnswersClearedRef.current < 2000;
         const naEff = answersStale ? roomRef.current.answers : na;
         if (JSON.stringify(roomRef.current.players) === JSON.stringify(np) &&
-            JSON.stringify(roomRef.current.answers) === JSON.stringify(naEff) &&
-            JSON.stringify(roomRef.current.bets || {}) === JSON.stringify(nb)) return;
-        const next = { ...roomRef.current, players: np, answers: naEff, bets: nb };
+            JSON.stringify(roomRef.current.answers) === JSON.stringify(naEff)) return;
+        const next = { ...roomRef.current, players: np, answers: naEff };
         roomRef.current = next;
         setRoomState(next);
       }, 700);
@@ -463,16 +462,7 @@ export default function HostView({ onBack }) {
       setRoomState(next);
     });
 
-    // Boss Battle: the energy card each student chose
-    const unsubBets = onValue(ref(db, `rooms/${code}/bets`), snap => {
-      const nb = snap.val() || {};
-      if (JSON.stringify(roomRef.current.bets || {}) === JSON.stringify(nb)) return;
-      const next = { ...roomRef.current, bets: nb };
-      roomRef.current = next;
-      setRoomState(next);
-    });
-
-    return () => { unsubPlayers(); unsubAnswers(); unsubBets(); };
+    return () => { unsubPlayers(); unsubAnswers(); };
   }, [room.code]);
 
   // Timer — reads from roomRef to avoid stale closure
@@ -568,8 +558,8 @@ export default function HostView({ onBack }) {
       const q = qs[0];
       if (!q) return prev;
       const boss = isBoss(prev) ? newBoss(Object.keys(prev.players || {}).length, qs.length - warmupCount) : null;
-      const phase = boss && !q._warmup ? "bet" : "question";
-      return { ...prev, phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, bets: {}, boss, questions: qs, warmupCount, paused: false };
+      const phase = boss ? "intro" : "question";
+      return { ...prev, phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
     });
   };
 
@@ -578,7 +568,7 @@ export default function HostView({ onBack }) {
       const q = prev.currentQ;
       const isWarmupQ = !!q?._warmup;
       if (isBoss(prev) && !isWarmupQ) {
-        const scored = { ...prev, ...scoreBossRound(prev), phase: "boss", answers: {}, bets: {}, firstCorrect: null };
+        const scored = { ...prev, ...scoreBossRound(prev), phase: "boss", answers: {}, firstCorrect: null };
         const i = prev.qIndex + 1;
         return i >= prev.questions.length ? { ...scored, bossLast: true } : { ...scored, qIndex: i, currentQ: prev.questions[i] };
       }
@@ -624,25 +614,21 @@ export default function HostView({ onBack }) {
     });
   };
 
+  // Boss Battle gives extra seconds on each question, because students bet first
+  const questionTime = (r) => getTimeLimit(r.currentQ) + (isBoss(r) && !r.currentQ?._warmup ? BET_SECONDS : 0);
+
   const goNextQuestion = () => {
     window.scrollTo(0, 0);
     lastAnswersClearedRef.current = Date.now();
-    upd(prev => isBoss(prev)
-      ? { ...prev, phase: "bet", answers: {}, bets: {}, boss: reviveBoss(prev.boss), paused: false, firstCorrect: null }
-      : { ...prev, phase: "question", timeLeft: getTimeLimit(prev.currentQ), answers: {}, paused: false, firstCorrect: null });
-  };
-
-  // Boss Battle: cards are chosen, now show the question
-  const showBossQuestion = () => {
-    if (roomRef.current.phase !== "bet") return;
-    window.scrollTo(0, 0);
-    lastAnswersClearedRef.current = Date.now();
-    upd(prev => ({ ...prev, phase: "question", timeLeft: getTimeLimit(prev.currentQ), answers: {}, paused: false }));
+    upd(prev => ({
+      ...prev, phase: "question", timeLeft: questionTime(prev), answers: {}, paused: false, firstCorrect: null,
+      ...(isBoss(prev) ? { boss: reviveBoss(prev.boss) } : {}),
+    }));
   };
 
   const replayQuestion = () => {
     lastAnswersClearedRef.current = Date.now();
-    upd(prev => ({ ...prev, phase: "question", timeLeft: getTimeLimit(prev.currentQ), answers: {}, paused: false, firstCorrect: null }));
+    upd(prev => ({ ...prev, phase: "question", timeLeft: questionTime(prev), answers: {}, paused: false, firstCorrect: null }));
   };
 
   const skipQuestion = () => {
@@ -675,14 +661,6 @@ export default function HostView({ onBack }) {
     return () => clearTimeout(t);
   }, [ansCount, pCount, room.phase, room.paused]);
 
-  // Boss Battle: show the question when everyone has chosen a card
-  const betCount = Object.keys(room.players || {}).filter(n => room.bets?.[n]).length;
-  useEffect(() => {
-    if (room.phase !== "bet" || pCount === 0 || betCount < pCount) return;
-    const t = setTimeout(showBossQuestion, 1200);
-    return () => clearTimeout(t);
-  }, [betCount, pCount, room.phase]);
-
   const reset = () => {
     deleteRoom(roomRef.current.code);   // clean up the room we're leaving before making a new one
     const r = defaultRoom();
@@ -712,14 +690,14 @@ export default function HostView({ onBack }) {
   const activeTeams = TEAMS.slice(0, room.teamCount);
   const qrUrl = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}?join=${room.code}` : "";
 
-  const wideProjector = ["lobby", "question", "reveal", "leaderboard", "end", "bet", "boss"].includes(room.phase);
+  const wideProjector = ["lobby", "question", "reveal", "leaderboard", "end", "intro", "boss"].includes(room.phase);
   return (
     <div className="panel" style={wideProjector ? { maxWidth: 1200 } : undefined}>
       {/* Top bar */}
       <div className="flex justify-between items-center mb-2 wrap gap-1">
         <SALogo size={24} />
         <div className="flex gap-1 wrap">
-          {room.phase !== "lobby" && !(isBoss(room) && (room.bossLast || room.phase === "boss")) && <button className="btn btn-sm btn-ghost" onClick={() => upd(p => ({ ...p, phase: "leaderboard" }))}>Scores</button>}
+          {room.phase !== "lobby" && !(isBoss(room) && (room.bossLast || room.phase === "boss" || room.phase === "intro")) && <button className="btn btn-sm btn-ghost" onClick={() => upd(p => ({ ...p, phase: "leaderboard" }))}>Scores</button>}
           <button className="btn btn-sm btn-ghost" onClick={reset}>New</button>
           <button className="btn btn-sm btn-ghost" onClick={exit}>Exit</button>
         </div>
@@ -874,7 +852,7 @@ export default function HostView({ onBack }) {
                   <button className="btn" onClick={() => upd(p => ({ ...p, mode: "teams" }))} style={{ flex: 1, background: room.mode === "teams" ? "rgba(255,92,66,0.12)" : "transparent", border: `1.5px solid ${room.mode === "teams" ? "var(--tomato)" : "var(--line)"}`, color: room.mode === "teams" ? "var(--tomato)" : "var(--ink)" }}>👥 Teams</button>
                   <button className="btn" disabled={songPicked} onClick={() => upd(p => ({ ...p, mode: "boss" }))} style={{ flex: 1, padding: "0.9rem 0.5rem", background: room.mode === "boss" ? "rgba(255,61,143,0.16)" : "transparent", border: `1.5px solid ${room.mode === "boss" ? "#ff3d8f" : "var(--line)"}`, color: room.mode === "boss" ? "#ff7db5" : "var(--ink)" }}>👺 Boss Battle</button>
                 </div>
-                {room.mode === "boss" && !songPicked && <p style={{ fontSize: "0.9rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>The class fights the Grammar Goblin together. Students bet energy cards on their phones, and the full leaderboard appears at the end.</p>}
+                {room.mode === "boss" && !songPicked && <p style={{ fontSize: "0.9rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>The class fights the Grammar Goblin together. Students bet on their answers with energy cards, and the full leaderboard appears at the end.</p>}
 
                 {room.mode === "teams" && (
                   <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
@@ -913,7 +891,7 @@ export default function HostView({ onBack }) {
               mode={room.mode} teams={activeTeams} teamScores={teamScores} paused={room.paused}
               code={room.code} topic={room.topic} qrUrl={qrUrl}
               onPause={() => upd(p => ({ ...p, paused: !p.paused }))}
-              onRepeat={() => upd(p => ({ ...p, timeLeft: getTimeLimit(p.currentQ) }))}
+              onRepeat={() => upd(p => ({ ...p, timeLeft: questionTime(p) }))}
               onReveal={() => endEarly()}
               onSkip={skipQuestion}
               onSkipWarmup={room.currentQ?._warmup ? skipWarmup : undefined}
@@ -924,7 +902,7 @@ export default function HostView({ onBack }) {
       )}
 
       {/* Boss Battle screens */}
-      {room.phase === "bet" && <HostBet room={room} onShow={showBossQuestion} />}
+      {room.phase === "intro" && <HostIntro room={room} onStart={goNextQuestion} />}
       {room.phase === "boss" && <HostBossRound key={room.boss.round ? `${room.qIndex}-${!!room.bossLast}` : "r"} room={room} onNext={() => { window.scrollTo(0, 0); if (roomRef.current.bossLast) upd(p => ({ ...p, phase: "end" })); else goNextQuestion(); }} />}
 
       {/* Reveal phase — coral takeover */}

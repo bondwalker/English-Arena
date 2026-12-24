@@ -63,9 +63,33 @@ const bossCss = `
   .bb-crown svg{display:block;width:100%;overflow:visible;animation:bb-jump .6s ease-out 5}
   .bb-crown b{display:inline-block;margin-top:8px;background:var(--night);color:#ffce47;border-radius:12px;padding:5px 16px;font:900 24px/1.2 'Fraunces',serif;max-width:100%;overflow-wrap:anywhere}
   .bb-strip{display:flex;align-items:center;gap:12px;background:var(--night);border:2px solid var(--pink);border-radius:16px;padding:6px 16px 6px 10px;margin-bottom:14px;color:var(--paperlight)}
-  .bb-strip svg{width:56px;height:54px;flex:none;overflow:visible}
-  .bb-strip .bb-bar{flex:1;height:18px}
-  .bb-strip b{font:700 17px/1 'Fraunces',serif;white-space:nowrap}
+  .bb-strip svg{display:block;width:74px;height:72px;overflow:visible}
+  .bb-strip-main{flex:1;min-width:0}
+  .bb-strip-main>div:first-child{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .bb-strip-main b{font:700 18px/1.15 'Fraunces',serif}
+  .bb-strip-main .bb-bar{height:16px}
+  .bb-sticky{position:sticky;top:6px;z-index:20;display:flex;align-items:center;gap:11px;background:var(--night);border:2px solid var(--pink);border-radius:16px;padding:7px 10px 7px 7px;margin-bottom:16px;color:var(--paperlight);box-shadow:0 6px 16px #0008}
+  .bb-sticky b{font-size:16px}
+  .bb-time{flex:none;width:50px;height:50px;border-radius:12px;display:grid;place-items:center;background:#ffce47;color:var(--night);font:900 24px/1 'Fraunces',serif}
+  .bb-time.urgent{background:var(--orange)}
+  .bb-peek svg{display:block;width:60px;height:58px;overflow:visible;animation:bb-breathe 2.6s ease-in-out infinite;transform-origin:50% 100%}
+  .bb-bet{background:var(--paperlight);color:var(--night);border-radius:18px;padding:12px;margin-bottom:16px;display:grid;gap:9px}
+  .bb-bet p{margin:0;font-size:17px;line-height:1.35}
+  .bb-bet .bb-hint{font-size:15px}
+  .bb-bet .bb-hint:empty{display:none}
+  .bb-bet .bb-cards{gap:9px}
+  .bb-bet .bb-card{padding:9px 4px;border-radius:14px;font-size:14px;line-height:1.25}
+  .bb-bet .bb-card b{font-size:27px;margin-bottom:3px}
+  .bb-bet .bb-card.on{outline:4px solid var(--night);outline-offset:2px;transform:translateY(-2px)}
+  .bb-bet button.bb-card.dim{opacity:.5}
+  .bb-rules{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .bb-rules li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+  .bb-rules svg{display:block;width:62px;height:58px;margin:auto;overflow:visible}
+  .bb-side .bb-rules p{font-size:19px;line-height:1.35}
+  .bb-phone .bb-side .bb-rules p{font-size:17px}
+  .bb-mini{display:flex;justify-content:center}
+  .bb-mini i{width:32px;height:44px;margin-inline:-3px;border:2px solid var(--night);border-radius:7px;display:grid;place-items:center;background:#fff;font:900 13px/1 'Fraunces',serif;transform:rotate(-9deg)}
+  .bb-mini i.c300{background:#ffce47;transform:translateY(-4px)}.bb-mini i.c500{background:var(--pink);transform:rotate(9deg)}
   .bb-phone{background:var(--paperlight);color:var(--night);border-radius:22px;overflow:hidden}
   .bb-phone .bb-stage{min-height:230px;height:230px}
   .bb-phone .bb-gob{bottom:10%;width:152px;left:64%}

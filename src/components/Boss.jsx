@@ -3,7 +3,7 @@ import bossCss from "../styles/bossCss.js";
 import { goblinSvg, beastSvg } from "../lib/bossArt.js";
 import { play, soundOn, setSound } from "../lib/bossSound.js";
 import { BETS, cardsLeft, betFor, hitFor, bossTable, animalFor, goblinLine } from "../lib/boss.js";
-import { reviewPrompt, reviewAnswer, GAME_MODES, typesForMode } from "../lib/utils.js";
+import { reviewPrompt, reviewAnswer } from "../lib/utils.js";
 import { Confetti } from "./ui.jsx";
 
 const num = (n) => (n || 0).toLocaleString();
@@ -12,11 +12,6 @@ const Art = ({ svg, className, tag: Tag = "div" }) => <Tag className={className}
 const Animal = ({ name, mood = "idle", crown }) => <Art tag="i" svg={beastSvg(animalFor(name), mood, crown)} />;
 export const BossCss = () => <style>{bossCss}</style>;
 
-// "Next question: Find the Mistake" — what students see before they bet
-const typeName = (q) => {
-  const m = GAME_MODES.find(g => g.v !== "mixed" && typesForMode(g.v).includes(q?.type));
-  return m ? m.label.replace(/^[^\w]+\s*/, "") : String(q?.type || "").replace(/_/g, " ");
-};
 const roundInfo = (room, idx = room.qIndex) => {
   const w = room.warmupCount || 0;
   return `Question ${idx - w + 1} of ${room.questions.length - w}`;
@@ -54,35 +49,55 @@ function Stage({ boss, mood, line, pack, pop, mute, crown = true, children }) {
   );
 }
 
-// ─── Teacher: small health bar above each question ───────────────────────────
+// ─── Teacher: goblin and health bar above each question ──────────────────────
 export function BossStrip({ boss }) {
   return (
     <div className="bb"><BossCss />
-      <div className="bb-strip"><Art svg={goblinSvg(isLow(boss) ? "low" : "idle")} /><b>Grammar Goblin</b><HpBar boss={boss} /><b>{num(boss.hp)}</b></div>
+      <div className="bb-strip"><Art svg={goblinSvg(isLow(boss) ? "low" : "idle")} />
+        <div className="bb-strip-main"><div><b>{boss.back ? goblinLine("back") : "How sure are you of the answer? Make a bet, then answer!"}</b><b>{num(boss.hp)}</b></div><HpBar boss={boss} /></div>
+      </div>
     </div>
   );
 }
 
-// ─── Teacher: everyone chooses a card ────────────────────────────────────────
-export function HostBet({ room, onShow }) {
-  const names = Object.keys(room.players || {});
-  const bets = room.bets || {};
-  const ready = names.filter(n => bets[n]).length;
-  const b = room.boss;
+// ─── The rules, shown before the first question ──────────────────────────────
+function Rules() {
+  return (
+    <ul className="bb-rules">
+      <li><Art svg={goblinSvg("hurt")} /><p>Every time you answer <b>correctly</b>, you <b>hit</b> the goblin.</p></li>
+      <li><Art svg={goblinSvg("laugh")} /><p>Every time you answer <b>incorrectly</b>, he gets <b>stronger</b>.</p></li>
+      <li><div className="bb-mini">{BETS.map(c => <i key={c.v} className={`c${c.v}`}>{c.v}</i>)}</div><p>You can <b>bet</b> 100, 300 or 500 on each answer. A bigger bet is a bigger hit, but he also heals more if you’re wrong.</p></li>
+      <li><Art svg={beastSvg("tiger", "happy", true)} /><p>The student with the most <b>damage</b> wins the <b>crown</b>!</p></li>
+    </ul>
+  );
+}
+
+export function HostIntro({ room, onStart }) {
+  const n = Object.keys(room.players || {}).length;
   return (
     <div className="bb bb-screen"><BossCss />
-      <Stage boss={b} mood={isLow(b) ? "low" : "idle"} mute pack="idle"
-        line={goblinLine(b.back ? "back" : isLow(b) ? "low" : "bet", room.qIndex)} />
+      <Stage boss={room.boss} mood="idle" mute pack="idle" line={goblinLine("intro")} />
       <div className="bb-side">
-        <div className="bb-meta"><span>{roundInfo(room)}</span><span>Room {room.code}</span></div>
-        <h1>Next: {typeName(room.currentQ)}</h1>
-        <p>How sure are you? Choose an energy card on your phone. A right answer hits the goblin this hard. A wrong answer heals him by half.</p>
-        <div className="bb-cards">{BETS.map(c => <div key={c.v} className={`bb-card c${c.v}`}><b>{c.v}</b>{c.label}<br />{c.v === 100 ? "always there" : `${b.limits?.[c.v] || 0} each per game`}</div>)}</div>
-        <p><strong>{ready} of {names.length} ready.</strong> Three right in a row makes your next hit double.</p>
-        <div className="bb-chips">{names.map(n => <div key={n} className={`bb-chip${bets[n] ? " on" : ""}`}><Animal name={n} mood={bets[n] ? "happy" : "idle"} /><span>{n}</span></div>)}</div>
-        <button className="bb-big" onClick={onShow}>Show the question</button>
+        <div className="bb-meta"><span>{plural(n, "student")} ready</span><span>Room {room.code}</span></div>
+        <h1>You’re going to fight a goblin!</h1>
+        <Rules />
+        <p>Get three right in a row and your next hit is double.</p>
+        <button className="bb-big" onClick={onStart}>Start the battle</button>
       </div>
     </div>
+  );
+}
+
+export function PhoneIntro({ room }) {
+  return (
+    <div className="bb"><BossCss /><div className="bb-phone">
+      <Stage boss={room.boss} mood="idle" line={goblinLine("intro")} />
+      <div className="bb-side">
+        <h2>You’re going to fight a goblin!</h2>
+        <Rules />
+        <span className="bb-tag">Your teacher will start the battle.</span>
+      </div>
+    </div></div>
   );
 }
 
@@ -127,6 +142,9 @@ function Table({ rows, from = 0, me, two }) {
   );
 }
 
+// At the end, a goblin who was knocked out shows an empty health bar
+const finalBoss = (b) => (b.ko > 0 ? { ...b, hp: 0 } : b);
+
 const joinNames = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
 
 // ─── Teacher: names appear from last place to first ──────────────────────────
@@ -150,7 +168,7 @@ export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen })
   return (
     <div className="bb bb-screen"><BossCss />
       {done && rows.length > 0 && <Confetti />}
-      <Stage boss={room.boss} mute mood={beaten ? "beaten" : "laugh"} crown={!done} line={done ? null : goblinLine(beaten ? "beaten" : "win")}>
+      <Stage boss={finalBoss(room.boss)} mute mood={beaten ? "beaten" : "laugh"} crown={!done} line={done ? null : goblinLine(beaten ? "beaten" : "win")}>
         {done && champs.length > 0 ? <div className="bb-crown"><Animal name={champs[0]} mood="happy" crown /><b>{champs[0]}{champs.length > 1 ? ` + ${champs.length - 1}` : ""}</b></div> : null}
       </Stage>
       <div className="bb-side" style={{ justifyContent: "flex-start" }}>
@@ -166,23 +184,30 @@ export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen })
   );
 }
 
-// ─── Phone: choose a card ────────────────────────────────────────────────────
-export function PhoneBet({ room, name, onBet }) {
-  const p = room.players?.[name] || {};
-  const mine = Number(room.bets?.[name]) || 0;
+// ─── Phone: goblin, health and timer, always at the top of a question ────────
+export function PhoneBattleBar({ room }) {
+  const b = room.boss, urgent = room.timeLeft <= 5 && !room.paused;
   return (
-    <div className="bb"><BossCss />
-      <div className="bb-phone"><div className="bb-side">
-        <div className="bb-meta"><span>{roundInfo(room)}</span><span>Damage: {num(p.score)}</span></div>
-        <h2>Next: {typeName(room.currentQ)}</h2>
-        {p.charged && <span className="bb-tag">3 in a row! Your next hit is double.</span>}
-        <p>{mine ? `You chose ${mine}. Waiting for the others…` : "How sure are you? Choose one card."}</p>
-        <div className="bb-cards">{BETS.map(c => {
-          const n = cardsLeft(room, p, c.v);
-          return <button key={c.v} disabled={!!mine || n === 0} onClick={() => onBet(c.v)} className={`bb-card c${c.v}${mine && mine !== c.v ? " dim" : !mine && n === 0 ? " none" : ""}`}><b>{c.v}</b>{c.label}<br />{n === Infinity ? "always there" : `${n} left`}</button>;
-        })}</div>
-        <p>Right answer: you hit the goblin. Wrong answer: he heals by half your card.</p>
-      </div></div>
+    <div className="bb bb-sticky"><BossCss />
+      <div className={`bb-time${urgent ? " urgent" : ""}`}>{room.paused ? "‖" : room.timeLeft}</div>
+      <div className="bb-strip-main"><div><b>{roundInfo(room)}</b><b>{num(b.hp)}</b></div><HpBar boss={b} /></div>
+      <Art className="bb-peek" svg={goblinSvg(isLow(b) ? "low" : "idle")} />
+    </div>
+  );
+}
+
+// ─── Phone: bet on the answer, with the question on the screen ───────────────
+export function BetPanel({ room, player, bet, answered, onBet }) {
+  return (
+    <div className="bb bb-bet">
+      <p><b>How sure are you of the answer? Make a bet!</b></p>
+      {player.charged && <span className="bb-tag">3 in a row! Your next hit is double.</span>}
+      <div className="bb-cards">{BETS.map(c => {
+        const n = cardsLeft(room, player, c.v);
+        return <button key={c.v} aria-pressed={bet === c.v} disabled={answered || n === 0} onClick={() => onBet(c.v)}
+          className={`bb-card c${c.v}${n === 0 ? " none" : bet === c.v ? " on" : bet ? " dim" : ""}`}><b>{c.v}</b>{c.label}<br />{n === Infinity ? "no limit" : `${n} left`}</button>;
+      })}</div>
+      <p className="bb-hint">{answered ? "" : bet ? `You bet ${bet}. Now answer!` : "Right answer: you hit the goblin. Wrong answer: he heals by half your bet."}</p>
     </div>
   );
 }
@@ -218,17 +243,21 @@ export function PhoneBossEnd({ room, name }) {
   const me = rows.find(r => r.name === name);
   if (!room.bossShown) return (
     <div className="bb"><BossCss /><div className="bb-phone">
-      <Stage boss={room.boss} mood={room.boss.ko ? "beaten" : "laugh"} line={goblinLine(room.boss.ko ? "beaten" : "win")} />
+      <Stage boss={finalBoss(room.boss)} mood={room.boss.ko ? "beaten" : "laugh"} line={goblinLine(room.boss.ko ? "beaten" : "win")} />
       <div className="bb-side"><h2>Who wins the crown?</h2><p>Look at the big screen for the final scores.</p></div>
     </div></div>
   );
+  const beaten = room.boss.ko > 0;
   const wrong = (room.players?.[name]?.wrong || []).map(i => room.questions[i]).filter(Boolean);
   return (
     <div className="bb"><BossCss />
       {me?.rank === 1 && <Confetti />}
-      <div className="bb-phone"><div className="bb-side">
+      <div className="bb-phone">
+        <Stage boss={finalBoss(room.boss)} crown={false} mood={beaten ? "beaten" : "laugh"} line={goblinLine(beaten ? "beaten" : "win")} />
+        <div className="bb-side">
         <h2>{!me ? "Final scores" : me.rank === 1 ? "You win the crown!" : `You are number ${me.rank}!`}</h2>
         {me && <p><strong>{num(me.score)}</strong> damage · {me.right} right · best streak {me.streak}</p>}
+        <p>{beaten ? "Your class beat the goblin!" : "The goblin escaped this time."}</p>
         <button className="bb-big" style={{ alignSelf: "stretch" }} onClick={() => setOpen(o => !o)}>{open ? "Back to the leaderboard" : "My mistakes"}</button>
         {!open ? <Table rows={rows} me={name} /> : wrong.length ? (
           <ul className="bb-rev">{wrong.map((q, i) => <li key={i}>{reviewPrompt(q)}<b>{reviewAnswer(q)}</b>{q.explanation}</li>)}</ul>

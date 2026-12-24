@@ -2,10 +2,10 @@
 // student also collects their own damage score for the leaderboard.
 //
 // Flow of phases (room.mode === "boss"):
-//   lobby → [warm-up] → bet → question → reveal → boss → bet → … → boss → end
+//   lobby → intro → question → reveal → boss → question → … → boss → end
 //
 // Extra room data:
-//   bets:  { [name]: 100 | 300 | 500 }   written by each student's phone
+//   answers[name]: + bet (100 | 300 | 500), sent together with the answer
 //   boss:  { hp, max, n, ko, limits, round }   written by the teacher's screen
 //   players[name]: + used { 300, 500 }, charged, wrong [question indexes]
 import { checkAnswer } from "./utils.js";
@@ -16,6 +16,7 @@ export const BETS = [
   { v: 500, label: "Very sure" },
 ];
 
+export const BET_SECONDS = 10; // extra time on every question, to make a bet
 const HP_PER_ANSWER = 130; // goblin health for each student, each round
 const roundTo100 = (n) => Math.max(100, Math.round(n / 100) * 100);
 
@@ -32,9 +33,9 @@ export function newBoss(playerCount, rounds) {
   return { hp: max, max, n, ko: 0, limits: cardLimits(rounds), round: null };
 }
 
-// The bet a student is really playing: their card if they still have it, else 100.
+// The bet a student really made: their card if they still have it, else 100.
 export const betFor = (room, name) => {
-  const b = Number(room?.bets?.[name]);
+  const b = Number(room?.answers?.[name]?.bet);
   return (b === 300 || b === 500) && cardsLeft(room, room.players?.[name], b) > 0 ? b : 100;
 };
 export const hitFor = (room, name) => betFor(room, name) * (room?.players?.[name]?.charged ? 2 : 1);
@@ -104,13 +105,13 @@ export const animalFor = (name) => ANIMALS[[...String(name)].reduce((h, c) => (h
 
 // The goblin's own grammar is always wrong. That's the joke.
 export const GOBLIN_LINES = {
-  bet: ["You is scared, yes?", "I are waiting…", "Hurry up! I has a dinner.", "Me never make mistake!", "You no can beat me!"],
+  intro: ["You no can beat me!"],
   back: ["Me is back! Me was only sleeping."],
   hurt: ["Ouch! That hurted!", "Stop to hit me!", "No fair! You was studying!"],
   laugh: ["Ha ha! Delicious mistake!", "I feels more stronger!", "Mmm. Me love wrong answers!"],
   low: ["I are not feeling good…", "Please, no more verbs!"],
   ko: ["Ow! Me see stars!"],
-  beaten: ["I have never been so proud of you."],
+  beaten: ["Me lose… You is too clever."],
   win: ["Me win! Me is champion!"],
 };
 export const goblinLine = (kind, seed = 0) => { const l = GOBLIN_LINES[kind]; return l[seed % l.length]; };
