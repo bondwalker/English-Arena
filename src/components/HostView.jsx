@@ -537,7 +537,8 @@ export default function HostView({ onBack }) {
     upd(prev => {
       let qs = prev.questions;
       let warmupCount = 0;
-      if (prev.warmup && selectedTopic && QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song) {
+      if (prev.warmup && !isBoss(prev) && selectedTopic && // Boss Battle opens with the goblin, not a warm-up
+          QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song) {
         const bank = QUESTION_BANK[selectedTopic].questions;
         const fastPool = bank.filter(q => ["multiple_choice", "true_false"].includes(q.type));
         // Warm-up mirrors the chosen mode so it feels consistent (e.g. Hangman → Hangman),
@@ -885,7 +886,7 @@ export default function HostView({ onBack }) {
 
                 {songPicked ? (
                   <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>🎵 Play the song on your device. Students scroll down the page as the song plays. Press <strong>Reveal</strong> at the end of the song.</p>
-                ) : <label style={{ fontSize: "0.85rem", color: "var(--ink-soft)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                ) : room.mode !== "boss" && <label style={{ fontSize: "0.85rem", color: "var(--ink-soft)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <input type="checkbox" checked={room.warmup} onChange={e => upd(p => ({ ...p, warmup: e.target.checked }))} style={{ accentColor: "var(--sun)", cursor: "pointer" }} />
                   Warm-up round (3 quick questions)
                 </label>}
