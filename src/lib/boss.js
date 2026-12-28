@@ -9,6 +9,7 @@
 //   boss:  { hp, max, n, ko, limits, round }   written by the teacher's screen
 //   players[name]: + used { 300, 500 }, charged, wrong [question indexes]
 import { checkAnswer } from "./utils.js";
+import { countRound } from "./skills.js";
 
 export const BETS = [
   { v: 100, label: "Not sure" },
@@ -56,11 +57,13 @@ export function scoreBossRound(room) {
 
   const hits = [];
   let heal = 0;
+  const results = []; // true or false for everyone who answered
   names.forEach(name => {
     const p = players[name];
     const answered = answers[name] !== undefined;
     const given = answers[name]?.v ?? answers[name];
     const correct = answered && checkAnswer(given, q);
+    if (answered) results.push(correct);
     const bet = betFor(room, name);
     const dmg = correct ? hitFor(room, name) : 0;
     const streak = correct ? (p.streak || 0) + 1 : 0;
@@ -84,7 +87,7 @@ export function scoreBossRound(room) {
   const total = hits.reduce((s, h) => s + h.dmg, 0);
   const hp = Math.min(boss.max, Math.max(0, boss.hp - total + heal));
   const ko = hp === 0;
-  return { players, boss: { ...boss, hp, ko: boss.ko + (ko ? 1 : 0), round: { hits, total, heal, ko } } };
+  return { players, stats: countRound(room.stats, room.qIndex, results), boss: { ...boss, hp, ko: boss.ko + (ko ? 1 : 0), round: { hits, total, heal, ko } } };
 }
 
 // Knocked out before the last question? He gets up again with half his health,

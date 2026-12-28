@@ -100,12 +100,6 @@ const bossCss = `
   .bb-tag{display:inline-block;align-self:flex-start;background:var(--night);color:#ffce47;border-radius:10px;padding:6px 14px;font-weight:700;font-size:16px}
   .bb-rev{list-style:none;padding:0;margin:0;display:grid;gap:10px;text-align:left}
   .bb-rev li{background:#fff;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
-  .bb-study{background:#ffce47;border-radius:16px;padding:14px 16px;display:grid;gap:11px;text-align:left}
-  .bb-study h3{font:900 22px/1.1 'Fraunces',Georgia,serif}
-  .bb-side .bb-study p{font-size:16px;line-height:1.4;margin:0}
-  .bb-study div{background:#fff;border-radius:12px;padding:11px 13px;display:grid;gap:4px}
-  .bb-study div>b{font-size:18px;line-height:1.25}
-  .bb-study small{font-size:14px;font-weight:500;color:var(--pinkd);white-space:nowrap;margin-left:4px}
   .bb-words{display:block;color:#5d5a5f}
   .bb-rev b{display:block;font-size:16px;margin:2px 0}
   @media(max-width:860px){.bb-screen{grid-template-columns:minmax(0,1fr)}.bb-screen .bb-stage{height:320px}.bb-gob{width:190px;left:62%}.bb-table.two{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}}

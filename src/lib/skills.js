@@ -47,7 +47,7 @@ const RULES = [
   ["agreement", /third[- ]person|subject[-– ]verb|verb must (also )?be (plural|singular)|(plural|singular),? (so|and) (it |the verb )?(needs|takes|requires|uses|use)\b|(is|are) (a )?(plural|singular)( noun)?,? (so|requiring|and (needs|takes))|(takes?|needs?|requires?|uses?) (a )?(singular|plural) verb|with (he|she|it|'she'|'he'|'it')\b.*\b(becomes|add|adds|needs|takes)\b|there (is|are)' (with|for|before)|agree(s|ment)? with the subject|so use '(is|are|has|have|does|doesn't|don't)'|(he|she|it) (needs|takes) (the )?-s/],
   ["conditional", /conditional|\bif[- ]clause|after 'if'|unless/],
   ["passive", /\bpassive/],
-  ["usedto", /used to' (for|describes|\+|expresses|means|is for|\(|refers|shows|is used)|'(used|use) to' ?\+|past habits?|'use to'/],
+  ["usedto", /(after|with) '(didn't )?used? to' (we )?use|^'(used|didn't use) to' (is followed|takes)|used to (for|describes)|used to' (for|describes|\+|expresses|means|is for|\(|refers|shows|is used)|'(used|use) to' ?\+|past habits?|'use to'/],
   ["verbs", /past perfect/],
   ["perfect", /present perfect|past participles?\b|past participle in present|after '?(have|has|had|'ve)\b|past participle of|'have (never|just|already|ever)|have\/has|has\/have|since' (is used |is |takes |\+|=|for |with )|'has (been|gone) to'|'for' (is used )?(with|\+|=|shows|gives) (a )?(duration|period|length)/],
   ["pastcont", /past continuous|'(was|were)' with|was\/were \+|(was|were) \+ -?ing|in progress in the past/],
@@ -147,17 +147,19 @@ const GRAMMAR_TOPIC = /present|past|habits|paragraph|report|stress/i;
 const count = (list) => list.reduce((m, k) => (k ? { ...m, [k]: (m[k] || 0) + 1 } : m), {});
 const byMost = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]);
 
+const labelSkill = (k, topic, more) => {
+  const cleanTopic = topic.replace(/^[^\p{L}]+/u, "");
+  const name = k === "vocab" && cleanTopic && !GRAMMAR_TOPIC.test(topic) ? `Vocabulary: ${cleanTopic}` : SKILLS[k].name;
+  return { ...SKILLS[k], key: k, name, ...more };
+};
+
 // questions: the ones that were scored. wrong: the ones this student missed.
 // Returns null when there is nothing to say, or:
 //   focus:  up to 2 skills with 2 or more mistakes [{ name, tip, eg, n }]
 //   start:  one skill to begin with, when the mistakes were all different
 //   strong: a skill with 2 or more questions and no mistakes
 export function studyAdvice({ questions, wrong, topic = "", sawAll = true }) {
-  const label = (k, n) => {
-    const cleanTopic = topic.replace(/^[^\p{L}]+/u, "");
-    const name = k === "vocab" && cleanTopic && !GRAMMAR_TOPIC.test(topic) ? `Vocabulary: ${cleanTopic}` : SKILLS[k].name;
-    return { ...SKILLS[k], key: k, name, n };
-  };
+  const label = (k, n) => labelSkill(k, topic, { n });
   const missed = byMost(count(wrong.map(q => skillOf(q, topic))));
   const all = count(questions.map(q => skillOf(q, topic)));
   let focus = missed.filter(([, n]) => n >= 2).slice(0, 2);
@@ -174,3 +176,29 @@ export function studyAdvice({ questions, wrong, topic = "", sawAll = true }) {
     strong: strong ? label(...strong) : null,
   };
 }
+
+// ─── The whole class ─────────────────────────────────────────────────────────
+// stats: { [question index]: { a: how many answered, w: how many were wrong } }
+export function classSummary({ questions, stats, topic = "" }) {
+  const rows = Object.entries(stats).map(([i, s]) => ({ q: questions[i], a: s?.a || 0, w: s?.w || 0 })).filter(r => r.q && r.a);
+  const skills = {};
+  rows.forEach(({ q, a, w }) => {
+    const k = skillOf(q, topic);
+    if (!k) return;
+    const s = skills[k] || (skills[k] = { a: 0, w: 0 });
+    s.a += a; s.w += w;
+  });
+  const list = Object.entries(skills).map(([k, s]) => labelSkill(k, topic, { ...s, rate: s.w / s.a }));
+  const few = Math.min(2, Math.max(1, ...rows.map(r => r.a))); // with one student, one mistake counts
+  const needs = list.filter(s => s.w >= 2 && s.rate >= 0.3).sort((x, y) => y.w * y.rate - x.w * x.rate).slice(0, 3);
+  return {
+    needs,
+    strong: list.filter(s => s.a >= 3 && s.rate <= 0.2).sort((x, y) => x.rate - y.rate || y.a - x.a)[0] || null,
+    hardest: rows.filter(r => r.w >= few && r.w / r.a >= 0.5 && skillOf(r.q, topic)).sort((x, y) => y.w / y.a - x.w / x.a || y.w - x.w).slice(0, 3),
+  };
+}
+
+// Counts for one question, saved by the teacher's screen after each round
+export const countRound = (stats, index, correctList) => ({
+  ...(stats || {}), [index]: { a: correctList.length, w: correctList.filter(c => !c).length },
+});

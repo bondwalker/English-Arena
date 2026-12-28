@@ -3,6 +3,8 @@ import { SALogo, SAIcon, SABlob, SATimerRing, SAConfetti, SARoomChip, TeamIcon, 
 import { Leaderboard } from "./Leaderboard.jsx";
 import { BossStrip, HostIntro, HostBossRound, HostBossEnd } from "./Boss.jsx";
 import { isBoss, newBoss, scoreBossRound, reviveBoss, BET_SECONDS } from "../lib/boss.js";
+import { ClassSummary, hasSummary } from "./Study.jsx";
+import { countRound } from "../lib/skills.js";
 import { QUESTION_BANK } from "../data/questions.js";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
@@ -391,6 +393,7 @@ export default function HostView({ onBack }) {
   const [error, setError] = useState("");
   const [bigText, setBigText] = useState(() => readFont());
   const [showReview, setShowReview] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const [fbStatus, setFbStatus] = useState(db ? "checking" : "none");
   const timerRef = useRef(null);
   const lastAnswersClearedRef = useRef(0);
@@ -575,6 +578,7 @@ export default function HostView({ onBack }) {
       const players = { ...(prev.players || {}) };
       const answered = prev.answers || {};
       let firstCorrect = null;
+      let stats = prev.stats || null; // for the class summary
       if (!isWarmupQ) {
         Object.entries(answered).forEach(([name, ans]) => {
           if (!players[name]) players[name] = { score: 0, streak: 0 };
@@ -596,7 +600,10 @@ export default function HostView({ onBack }) {
         });
         Object.keys(players).forEach(name => {
           if (!answered[name]) players[name] = { ...players[name], streak: 0, correct: false };
+          // remember missed questions, for the study tips at the end
+          if (!players[name].correct && q.type !== "song_words") players[name] = { ...players[name], wrong: [...(players[name].wrong || []), prev.qIndex] };
         });
+        if (q.type !== "song_words") stats = countRound(stats, prev.qIndex, Object.values(answered).map(a => checkAnswer(a?.v ?? a, q)));
         const correctEntries = Object.entries(answered).filter(([, a]) => checkAnswer(a?.v ?? a, q));
         if (correctEntries.length > 0) {
           firstCorrect = correctEntries.sort(([, a], [, b]) => (a?.ts || 0) - (b?.ts || 0))[0][0];
@@ -604,13 +611,13 @@ export default function HostView({ onBack }) {
         }
       }
       const nextIdx = prev.qIndex + 1;
-      if (nextIdx >= prev.questions.length) return { ...prev, players, phase: "end", answers: {}, firstCorrect: null };
+      if (nextIdx >= prev.questions.length) return { ...prev, players, stats, phase: "end", answers: {}, firstCorrect: null };
       const nextQ = prev.questions[nextIdx];
       if (isWarmupQ) {
         if (nextIdx < prev.warmupCount) return { ...prev, players, phase: "question", timeLeft: 15, qIndex: nextIdx, currentQ: nextQ, answers: {}, paused: false, firstCorrect: null };
         return { ...prev, players, phase: "warmup_done", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect: null };
       }
-      return { ...prev, players, phase: "leaderboard", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect };
+      return { ...prev, players, stats, phase: "leaderboard", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect };
     });
   };
 
@@ -668,6 +675,7 @@ export default function HostView({ onBack }) {
     syncState(r);
     setSelectedTopic("");
     setGameType("mixed");
+    setShowSummary(false);
   };
 
   // Exit: delete the room, then hand back to the app.
@@ -930,7 +938,8 @@ export default function HostView({ onBack }) {
         <>
           {isBoss(room) && room.phase === "end" ? (
             <HostBossEnd room={room} onDone={() => { if (!roomRef.current.bossShown) upd(p => ({ ...p, bossShown: true })); }}
-              onPlayAgain={reset} onReview={() => setShowReview(v => !v)} reviewOpen={showReview} />
+              onPlayAgain={reset} onReview={() => setShowReview(v => !v)} reviewOpen={showReview}
+              onSummary={hasSummary(room) ? () => setShowSummary(v => !v) : undefined} summaryOpen={showSummary} />
           ) : <Leaderboard sorted={sorted} mode={room.mode} teams={activeTeams}
             teamScores={teamScores} isEnd={room.phase === "end"} room={room}
             onPlayAgain={room.phase === "end" ? reset : undefined}
@@ -943,6 +952,10 @@ export default function HostView({ onBack }) {
               {!isBoss(room) && <button className="btn btn-ghost btn-full mt-3" onClick={() => setShowReview(v => !v)}>
                 📚 {showReview ? "Hide" : "Review"} Questions
               </button>}
+              {!isBoss(room) && hasSummary(room) && <button className="btn btn-ghost btn-full mt-2" onClick={() => setShowSummary(v => !v)}>
+                📊 {showSummary ? "Hide" : "Show"} class summary
+              </button>}
+              {showSummary && <ClassSummary room={room} />}
               {showReview && (() => {
                 const mainQs = room.questions.filter(q => !q._warmup);
                 return (

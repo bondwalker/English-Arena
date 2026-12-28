@@ -4,7 +4,7 @@ import { goblinSvg, beastSvg } from "../lib/bossArt.js";
 import { play, soundOn, setSound } from "../lib/bossSound.js";
 import { BETS, cardsLeft, betFor, hitFor, bossTable, animalFor, goblinLine } from "../lib/boss.js";
 import { reviewPrompt, reviewAnswer } from "../lib/utils.js";
-import { studyAdvice } from "../lib/skills.js";
+import { StudyNext, adviceFor, adviceText, copyText, wrongQuestions } from "./Study.jsx";
 import { Confetti } from "./ui.jsx";
 
 const num = (n) => (n || 0).toLocaleString();
@@ -149,7 +149,7 @@ const finalBoss = (b) => (b.ko > 0 ? { ...b, hp: 0 } : b);
 const joinNames = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
 
 // ─── Teacher: names appear from last place to first ──────────────────────────
-export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen }) {
+export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen, onSummary, summaryOpen }) {
   const rows = bossTable(room.players);
   const [left, setLeft] = useState(() => (room.bossShown ? 0 : rows.length)); // places still hidden
   const beaten = room.boss.ko > 0;
@@ -178,7 +178,7 @@ export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen })
         <Table rows={rows} from={left} two={rows.length > 8} />
         <div className="bb-row">
           {!done && <button className="bb-plain" onClick={() => setLeft(0)}>Show everyone now</button>}
-          {done && <><button className="bb-big" onClick={onPlayAgain}>Play again</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button></>}
+          {done && <><button className="bb-big" onClick={onPlayAgain}>Play again</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button>{onSummary && <button className="bb-plain" onClick={onSummary}>{summaryOpen ? "Hide class summary" : "Class summary"}</button>}</>}
         </div>
       </div>
     </div>
@@ -246,34 +246,6 @@ const corrected = (q) => (q.type === "spot_sentence" ? q.fix || "" : "");
 // Hangman explanations only repeat the word, so leave them out
 const why = (q) => (q.type === "hangman" ? "" : q.explanation || "");
 
-// What to study next, worked out from this student's own mistakes
-const adviceFor = (room, name, wrong) => studyAdvice({
-  questions: room.questions.filter(q => !q._warmup), wrong, topic: room.topic || "",
-  // a student who joined late, or missed a question, has not shown us everything
-  sawAll: room.players?.[name]?.nAnswered === room.questions.filter(q => !q._warmup).length,
-});
-
-function StudyNext({ advice }) {
-  if (!advice) return null;
-  const { focus, start, strong } = advice;
-  const items = focus.length ? focus : start ? [start] : [];
-  return (
-    <section className="bb-study">
-      <h3>{items.length ? "What to study next" : "Great work!"}</h3>
-      {start && <p>Your mistakes were all different, so there is no big problem. You could start here:</p>}
-      {items.map(s => (
-        <div key={s.key}><b>{s.name}{s.n > 1 ? <small> {s.n} mistakes</small> : null}</b><p>{s.tip}</p><p><i>{s.eg}</i></p></div>
-      ))}
-      {strong && <p><b>You were strong in:</b> {strong.name}</p>}
-    </section>
-  );
-}
-
-const adviceText = (a) => {
-  const items = !a ? [] : a.focus.length ? a.focus : a.start ? [a.start] : [];
-  return items.length ? `\nWhat to study next:\n${items.map(s => `- ${s.name}. ${s.tip} Example: ${s.eg}`).join("\n")}` : "";
-};
-
 export const mistakesText = (room, wrong, advice) => [
   "My English Arena mistakes",
   [room.topic, new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join(" – "),
@@ -286,22 +258,6 @@ export const mistakesText = (room, wrong, advice) => [
     why(q) && `Why: ${why(q)}`,
   ].filter(Boolean).join("\n")),
 ].filter(Boolean).join("\n");
-
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch {}
-  // older phones
-  const box = document.createElement("textarea");
-  box.value = text;
-  box.readOnly = true;
-  box.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
-  document.body.append(box);
-  box.select();
-  box.setSelectionRange(0, text.length);
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch {}
-  box.remove();
-  return ok;
-}
 
 function Mistakes({ room, wrong, advice }) {
   const [state, setState] = useState("");
@@ -333,8 +289,8 @@ export function PhoneBossEnd({ room, name }) {
     </div></div>
   );
   const beaten = room.boss.ko > 0;
-  const wrong = (room.players?.[name]?.wrong || []).map(i => room.questions[i]).filter(Boolean);
-  const advice = me ? adviceFor(room, name, wrong) : null;
+  const wrong = wrongQuestions(room, name);
+  const advice = adviceFor(room, name);
   return (
     <div className="bb"><BossCss />
       {me?.rank === 1 && <Confetti />}

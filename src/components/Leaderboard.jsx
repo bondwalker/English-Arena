@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, Confetti } from "./ui.jsx";
 import { TEAMS, getTeamScores, reviewPrompt, reviewAnswer, computeAwards } from "../lib/utils.js";
 import { TeamIcon } from "./ui.jsx";
+import { StudyNext, adviceFor } from "./Study.jsx";
 
 // ─── Leaderboard (host view) ──────────────────────────────────────────────────
 export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPlayAgain, onShareRecap }) {
@@ -239,6 +240,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
           <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.12em", textTransform: "uppercase", fontWeight: 700, marginBottom: "0.3rem" }}>Final score</div>
           <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "3.4rem", lineHeight: 1 }}>{myScore.toLocaleString()}</div>
         </div>
+        <StudyNext advice={adviceFor(room, name)} style={{ margin: "0 auto 1.6rem", maxWidth: 360 }} />
         <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Fancy a rematch to settle it?` : won ? `Top of the class, ${name}. Want to defend your crown?` : `Nice game, ${name}. Ready for a rematch?`}</p>
         <button className="btn btn-coral btn-full" style={{ fontSize: "1.05rem", padding: "1rem", maxWidth: 360, margin: "0 auto" }} onClick={() => window.location.assign(window.location.pathname)}>Play again</button>
         {reviewSection}
