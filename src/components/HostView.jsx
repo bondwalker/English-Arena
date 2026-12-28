@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { SALogo, SAIcon, SABlob, SATimerRing, SAConfetti, SARoomChip, TeamIcon, InGameQR, PlayersFooter, StressDots, QRDisplay, WoodenTile, Waveform, TeacherBtn } from "./ui.jsx";
 import { Leaderboard } from "./Leaderboard.jsx";
+import { BossStrip, HostIntro, HostBossRound, HostBossEnd } from "./Boss.jsx";
+import { isBoss, newBoss, scoreBossRound, reviveBoss, BET_SECONDS } from "../lib/boss.js";
+import { ClassSummary, hasSummary } from "./Study.jsx";
+import { countRound } from "../lib/skills.js";
+import { uniqueAvatars } from "../lib/bossArt.js";
 import { QUESTION_BANK } from "../data/questions.js";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
@@ -389,6 +394,7 @@ export default function HostView({ onBack }) {
   const [error, setError] = useState("");
   const [bigText, setBigText] = useState(() => readFont());
   const [showReview, setShowReview] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const [fbStatus, setFbStatus] = useState(db ? "checking" : "none");
   const timerRef = useRef(null);
   const lastAnswersClearedRef = useRef(0);
@@ -525,7 +531,8 @@ export default function HostView({ onBack }) {
     upd(prev => {
       let qs = prev.questions;
       let warmupCount = 0;
-      if (prev.warmup && selectedTopic && QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song) {
+      if (prev.warmup && !isBoss(prev) && selectedTopic && // Boss Battle opens with the goblin, not a warm-up
+          QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song) {
         const bank = QUESTION_BANK[selectedTopic].questions;
         const fastPool = bank.filter(q => ["multiple_choice", "true_false"].includes(q.type));
         // Warm-up mirrors the chosen mode so it feels consistent (e.g. Hangman → Hangman),
@@ -554,7 +561,9 @@ export default function HostView({ onBack }) {
       }
       const q = qs[0];
       if (!q) return prev;
-      return { ...prev, phase: "question", qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, questions: qs, warmupCount, paused: false };
+      const boss = isBoss(prev) ? newBoss(Object.keys(prev.players || {}).length, qs.length - warmupCount) : null;
+      const phase = boss ? "intro" : "question";
+      return { ...prev, ...(boss ? { players: uniqueAvatars(prev.players) } : {}), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
     });
   };
 
@@ -562,9 +571,15 @@ export default function HostView({ onBack }) {
     upd(prev => {
       const q = prev.currentQ;
       const isWarmupQ = !!q?._warmup;
+      if (isBoss(prev) && !isWarmupQ) {
+        const scored = { ...prev, ...scoreBossRound(prev), phase: "boss", answers: {}, firstCorrect: null };
+        const i = prev.qIndex + 1;
+        return i >= prev.questions.length ? { ...scored, bossLast: true } : { ...scored, qIndex: i, currentQ: prev.questions[i] };
+      }
       const players = { ...(prev.players || {}) };
       const answered = prev.answers || {};
       let firstCorrect = null;
+      let stats = prev.stats || null; // for the class summary
       if (!isWarmupQ) {
         Object.entries(answered).forEach(([name, ans]) => {
           if (!players[name]) players[name] = { score: 0, streak: 0 };
@@ -586,7 +601,10 @@ export default function HostView({ onBack }) {
         });
         Object.keys(players).forEach(name => {
           if (!answered[name]) players[name] = { ...players[name], streak: 0, correct: false };
+          // remember missed questions, for the study tips at the end
+          if (!players[name].correct && q.type !== "song_words") players[name] = { ...players[name], wrong: [...(players[name].wrong || []), prev.qIndex] };
         });
+        if (q.type !== "song_words") stats = countRound(stats, prev.qIndex, Object.values(answered).map(a => checkAnswer(a?.v ?? a, q)));
         const correctEntries = Object.entries(answered).filter(([, a]) => checkAnswer(a?.v ?? a, q));
         if (correctEntries.length > 0) {
           firstCorrect = correctEntries.sort(([, a], [, b]) => (a?.ts || 0) - (b?.ts || 0))[0][0];
@@ -594,25 +612,31 @@ export default function HostView({ onBack }) {
         }
       }
       const nextIdx = prev.qIndex + 1;
-      if (nextIdx >= prev.questions.length) return { ...prev, players, phase: "end", answers: {}, firstCorrect: null };
+      if (nextIdx >= prev.questions.length) return { ...prev, players, stats, phase: "end", answers: {}, firstCorrect: null };
       const nextQ = prev.questions[nextIdx];
       if (isWarmupQ) {
         if (nextIdx < prev.warmupCount) return { ...prev, players, phase: "question", timeLeft: 15, qIndex: nextIdx, currentQ: nextQ, answers: {}, paused: false, firstCorrect: null };
         return { ...prev, players, phase: "warmup_done", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect: null };
       }
-      return { ...prev, players, phase: "leaderboard", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect };
+      return { ...prev, players, stats, phase: "leaderboard", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect };
     });
   };
+
+  // Boss Battle gives extra seconds on each question, because students bet first
+  const questionTime = (r) => getTimeLimit(r.currentQ) + (isBoss(r) && !r.currentQ?._warmup ? BET_SECONDS : 0);
 
   const goNextQuestion = () => {
     window.scrollTo(0, 0);
     lastAnswersClearedRef.current = Date.now();
-    upd(prev => ({ ...prev, phase: "question", timeLeft: getTimeLimit(prev.currentQ), answers: {}, paused: false, firstCorrect: null }));
+    upd(prev => ({
+      ...prev, phase: "question", timeLeft: questionTime(prev), answers: {}, paused: false, firstCorrect: null,
+      ...(isBoss(prev) ? { boss: reviveBoss(prev.boss) } : {}),
+    }));
   };
 
   const replayQuestion = () => {
     lastAnswersClearedRef.current = Date.now();
-    upd(prev => ({ ...prev, phase: "question", timeLeft: getTimeLimit(prev.currentQ), answers: {}, paused: false, firstCorrect: null }));
+    upd(prev => ({ ...prev, phase: "question", timeLeft: questionTime(prev), answers: {}, paused: false, firstCorrect: null }));
   };
 
   const skipQuestion = () => {
@@ -652,6 +676,7 @@ export default function HostView({ onBack }) {
     syncState(r);
     setSelectedTopic("");
     setGameType("mixed");
+    setShowSummary(false);
   };
 
   // Exit: delete the room, then hand back to the app.
@@ -674,14 +699,14 @@ export default function HostView({ onBack }) {
   const activeTeams = TEAMS.slice(0, room.teamCount);
   const qrUrl = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}?join=${room.code}` : "";
 
-  const wideProjector = ["lobby", "question", "reveal", "leaderboard", "end"].includes(room.phase);
+  const wideProjector = ["lobby", "question", "reveal", "leaderboard", "end", "intro", "boss"].includes(room.phase);
   return (
     <div className="panel" style={wideProjector ? { maxWidth: 1200 } : undefined}>
       {/* Top bar */}
       <div className="flex justify-between items-center mb-2 wrap gap-1">
         <SALogo size={24} />
         <div className="flex gap-1 wrap">
-          {room.phase !== "lobby" && <button className="btn btn-sm btn-ghost" onClick={() => upd(p => ({ ...p, phase: "leaderboard" }))}>Scores</button>}
+          {room.phase !== "lobby" && !(isBoss(room) && (room.bossLast || room.phase === "boss" || room.phase === "intro")) && <button className="btn btn-sm btn-ghost" onClick={() => upd(p => ({ ...p, phase: "leaderboard" }))}>Scores</button>}
           <button className="btn btn-sm btn-ghost" onClick={reset}>New</button>
           <button className="btn btn-sm btn-ghost" onClick={exit}>Exit</button>
         </div>
@@ -726,7 +751,10 @@ export default function HostView({ onBack }) {
           );
         };
         const canStart = !!selectedTopic || stressMode;
-        const startNow = () => { loadQuestions(); startGame(); };
+        const startNow = () => {
+          if (songPicked && isBoss(roomRef.current)) upd(p => ({ ...p, mode: "solo" })); // a song is one long question, so no battle
+          loadQuestions(); startGame();
+        };
         return (
           <div style={{ marginTop: "0.6rem" }}>
             <div style={{ textAlign: "center", marginBottom: "1.2rem", fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.2em", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
@@ -831,7 +859,9 @@ export default function HostView({ onBack }) {
                 <div style={{ display: "flex", gap: "0.6rem" }}>
                   <button className="btn" onClick={() => upd(p => ({ ...p, mode: "solo" }))} style={{ flex: 1, background: room.mode === "solo" ? "var(--paper)" : "transparent", border: `1.5px solid ${room.mode === "solo" ? "var(--ink)" : "var(--line)"}`, color: "var(--ink)" }}>👤 Solo</button>
                   <button className="btn" onClick={() => upd(p => ({ ...p, mode: "teams" }))} style={{ flex: 1, background: room.mode === "teams" ? "rgba(255,92,66,0.12)" : "transparent", border: `1.5px solid ${room.mode === "teams" ? "var(--tomato)" : "var(--line)"}`, color: room.mode === "teams" ? "var(--tomato)" : "var(--ink)" }}>👥 Teams</button>
+                  <button className="btn" disabled={songPicked} onClick={() => upd(p => ({ ...p, mode: "boss" }))} style={{ flex: 1, padding: "0.9rem 0.5rem", background: room.mode === "boss" ? "rgba(255,61,143,0.16)" : "transparent", border: `1.5px solid ${room.mode === "boss" ? "#ff3d8f" : "var(--line)"}`, color: room.mode === "boss" ? "#ff7db5" : "var(--ink)" }}>👺 Boss Battle</button>
                 </div>
+                {room.mode === "boss" && !songPicked && <p style={{ fontSize: "0.9rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>The class fights the Grammar Goblin together. Students bet on their answers with energy cards, and the full leaderboard appears at the end.</p>}
 
                 {room.mode === "teams" && (
                   <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
@@ -843,7 +873,7 @@ export default function HostView({ onBack }) {
 
                 {songPicked ? (
                   <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>🎵 Play the song on your device. Students scroll down the page as the song plays. Press <strong>Reveal</strong> at the end of the song.</p>
-                ) : <label style={{ fontSize: "0.85rem", color: "var(--ink-soft)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                ) : room.mode !== "boss" && <label style={{ fontSize: "0.85rem", color: "var(--ink-soft)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <input type="checkbox" checked={room.warmup} onChange={e => upd(p => ({ ...p, warmup: e.target.checked }))} style={{ accentColor: "var(--sun)", cursor: "pointer" }} />
                   Warm-up round (3 quick questions)
                 </label>}
@@ -863,13 +893,14 @@ export default function HostView({ onBack }) {
       {/* Question phase */}
       {room.phase === "question" && room.currentQ && (
         <>
+          {isBoss(room) && !room.currentQ._warmup && <BossStrip boss={room.boss} />}
           <div style={{ zoom: bigText ? 1.3 : 1 }}>
             <HostQuestion q={room.currentQ} timeLeft={room.timeLeft} answers={room.answers || {}}
               players={room.players || {}} qIndex={room.qIndex} total={room.questions.length}
               mode={room.mode} teams={activeTeams} teamScores={teamScores} paused={room.paused}
               code={room.code} topic={room.topic} qrUrl={qrUrl}
               onPause={() => upd(p => ({ ...p, paused: !p.paused }))}
-              onRepeat={() => upd(p => ({ ...p, timeLeft: getTimeLimit(p.currentQ) }))}
+              onRepeat={() => upd(p => ({ ...p, timeLeft: questionTime(p) }))}
               onReveal={() => endEarly()}
               onSkip={skipQuestion}
               onSkipWarmup={room.currentQ?._warmup ? skipWarmup : undefined}
@@ -879,11 +910,15 @@ export default function HostView({ onBack }) {
         </>
       )}
 
+      {/* Boss Battle screens */}
+      {room.phase === "intro" && <HostIntro room={room} onStart={goNextQuestion} />}
+      {room.phase === "boss" && <HostBossRound key={room.boss.round ? `${room.qIndex}-${!!room.bossLast}` : "r"} room={room} onNext={() => { window.scrollTo(0, 0); if (roomRef.current.bossLast) upd(p => ({ ...p, phase: "end" })); else goNextQuestion(); }} />}
+
       {/* Reveal phase — coral takeover */}
       {room.phase === "reveal" && room.currentQ && (
         <HostReveal q={room.currentQ} answers={room.answers || {}} players={room.players || {}} topic={room.topic}
           onNext={advance}
-          nextLabel={room.currentQ?._warmup ? "Next" : room.qIndex + 1 >= room.questions.length ? "Final results" : "See leaderboard"}
+          nextLabel={room.currentQ?._warmup ? "Next" : isBoss(room) ? "Attack the goblin" : room.qIndex + 1 >= room.questions.length ? "Final results" : "See leaderboard"}
           onReplay={replayQuestion}
           warmup={!!room.currentQ?._warmup}
           onSkipWarmup={skipWarmup} />
@@ -902,18 +937,26 @@ export default function HostView({ onBack }) {
       {/* Leaderboard / End */}
       {(room.phase === "leaderboard" || room.phase === "end") && (
         <>
-          <Leaderboard sorted={sorted} mode={room.mode} teams={activeTeams}
+          {isBoss(room) && room.phase === "end" ? (
+            <HostBossEnd room={room} onDone={() => { if (!roomRef.current.bossShown) upd(p => ({ ...p, bossShown: true })); }}
+              onPlayAgain={reset} onReview={() => setShowReview(v => !v)} reviewOpen={showReview}
+              onSummary={hasSummary(room) ? () => setShowSummary(v => !v) : undefined} summaryOpen={showSummary} />
+          ) : <Leaderboard sorted={sorted} mode={room.mode} teams={activeTeams}
             teamScores={teamScores} isEnd={room.phase === "end"} room={room}
             onPlayAgain={room.phase === "end" ? reset : undefined}
-            onShareRecap={room.phase === "end" ? () => setShowReview(v => !v) : undefined} />
+            onShareRecap={room.phase === "end" ? () => setShowReview(v => !v) : undefined} />}
           {room.phase === "leaderboard" && (
             <div className="text-center mt-3"><button className="btn btn-gold" style={{ color: "var(--on-light)", borderColor: "var(--on-light)" }} onClick={goNextQuestion}>Next Question →</button></div>
           )}
           {room.phase === "end" && (
             <>
-              <button className="btn btn-ghost btn-full mt-3" onClick={() => setShowReview(v => !v)}>
+              {!isBoss(room) && <button className="btn btn-ghost btn-full mt-3" onClick={() => setShowReview(v => !v)}>
                 📚 {showReview ? "Hide" : "Review"} Questions
-              </button>
+              </button>}
+              {!isBoss(room) && hasSummary(room) && <button className="btn btn-ghost btn-full mt-2" onClick={() => setShowSummary(v => !v)}>
+                📊 {showSummary ? "Hide" : "Show"} class summary
+              </button>}
+              {showSummary && <ClassSummary room={room} />}
               {showReview && (() => {
                 const mainQs = room.questions.filter(q => !q._warmup);
                 return (

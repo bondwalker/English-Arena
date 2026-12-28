@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
+import { PhoneIntro, MyAvatar, ChooseAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { pickAvatar } from "../lib/bossArt.js";
+import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
@@ -23,6 +26,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const [matchState, setMatchState] = useState({ sel: null, matched: {} });
   const [guessed, setGuessed] = useState([]);
   const [joining, setJoining] = useState(false);
+  const [bet, setBet] = useState(null); // Boss Battle: the energy card chosen for this question
+  const sentRef = useRef(null); // the last answer sent, in case it needs sending again
   const lastQRef = useRef(-1);
   const lastPhaseRef = useRef("");
 
@@ -38,7 +43,9 @@ export default function StudentView({ onBack, initialCode = "" }) {
       if (!s) { setError(db ? "Room not found — make sure your teacher has the game open." : "Room not found. Check the code."); return; }
       if (s.code !== trimCode) { setError("Wrong code — ask your teacher!"); return; }
 
-      const playerData = { score: 0, streak: 0, team: (s.players || {})[name.trim()]?.team || null };
+      // Look at who is in the room right now, so two students don't get the same avatar
+      const live = db ? (await fetchRoom(trimCode)) || s : s;
+      const playerData = { score: 0, streak: 0, team: (s.players || {})[name.trim()]?.team || null, avatar: pickAvatar(live.players, name.trim()) };
 
       if (db) {
         // Write ONLY to the player's own path — do NOT overwrite the teacher's full room state
@@ -47,6 +54,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         write({ ...s, players: { ...(s.players || {}), [name.trim()]: playerData } });
       }
 
+      setName(name.trim()); // answers are saved under this name, so it must match the player exactly
       setRoom({ ...s, players: { ...(s.players || {}), [name.trim()]: playerData } });
       setStep("waiting");
     } catch {
@@ -60,9 +68,10 @@ export default function StudentView({ onBack, initialCode = "" }) {
     if (step === "join" || !room?.code) return;
     const handleUpdate = (s) => {
       if (!s) return;
+      if (isBoss(s) && ["intro", "boss", "leaderboard"].includes(s.phase)) lastQRef.current = -1; // Boss Battle: a fresh question comes next
       if (s.phase === "question" && s.qIndex !== lastQRef.current) {
         lastQRef.current = s.qIndex;
-        setMyAnswer(null); setShowResult(false);
+        setMyAnswer(null); setBet(null); setShowResult(false);
         setRearranged([]); setUsedIdx([]);
         setStoryOrder([]); setMatchState({ sel: null, matched: {} }); setGuessed([]);
       }
@@ -72,7 +81,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       }
       lastPhaseRef.current = s.phase;
       setRoom(s);
-      if (["question", "reveal", "leaderboard", "end"].includes(s.phase)) setStep("playing");
+      if (["question", "reveal", "leaderboard", "end", "intro", "boss"].includes(s.phase)) setStep("playing");
       else if (s.phase === "lobby") setStep("waiting");
     };
     if (db) return listenRoom(room.code, handleUpdate);
@@ -83,14 +92,38 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const submitAnswer = (ans) => {
     // Song Words keeps sending the growing list of tapped words; everything else answers once
     if (myAnswer !== null && room?.currentQ?.type !== "song_words") return;
+    const boss = isBoss(room) && !room?.currentQ?._warmup;
+    if (boss && !bet) return;
     setMyAnswer(ans);
-    const entry = { v: ans, ts: Date.now() };
+    const entry = { v: ans, ts: Date.now(), ...(boss ? { bet } : {}) };
+    if (boss) sentRef.current = { entry, qIndex: room.qIndex };
     if (db && room?.code) {
       set(ref(db, `rooms/${room.code}/answers/${name}`), entry).catch(() => {});
       return;
     }
     const s = read();
     if (s) write({ ...s, answers: { ...(s.answers || {}), [name]: entry } });
+  };
+
+  // Boss Battle: the teacher's screen saves the room every second, and once in a while that can wipe
+  // an answer that arrives at the same moment. If ours has gone missing, send it once more.
+  useEffect(() => {
+    const sent = sentRef.current;
+    if (!db || !isBoss(room) || room.phase !== "question" || myAnswer === null || !sent) return;
+    if (sent.again || sent.qIndex !== room.qIndex || room.answers?.[name]) return;
+    const t = setTimeout(() => {
+      sent.again = true;
+      set(ref(db, `rooms/${room.code}/answers/${name}`), sent.entry).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [myAnswer, room?.phase, room?.qIndex, !!room?.answers?.[name]]);
+
+  // Boss Battle: save only this student's avatar, never the whole room
+  const chooseAvatar = (avatar) => {
+    if (!room?.code) return;
+    if (db) { set(ref(db, `rooms/${room.code}/players/${name}/avatar`), avatar).catch(() => {}); return; }
+    const s = read();
+    if (s?.players?.[name]) write({ ...s, players: { ...s.players, [name]: { ...s.players[name], avatar } } });
   };
 
   if (step === "join") return (
@@ -133,9 +166,10 @@ export default function StudentView({ onBack, initialCode = "" }) {
     const others = Math.max(0, Object.keys(room?.players || {}).length - 1);
     return (
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "1.1rem" }}>
-        <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>
+        {isBoss(room) ? <MyAvatar room={room} name={name} /> : <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>}
         <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>You're in, {name}!</h2>
         <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>Waiting for your teacher to start the game.</p>
+        {isBoss(room) && <ChooseAvatar room={room} name={name} onPick={chooseAvatar} />}
         {room?.code && (
           <div style={{ marginTop: "0.6rem", background: "var(--sun)", color: "var(--on-light)", fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.5rem", padding: "0.8rem 2.2rem", borderRadius: 16, letterSpacing: "0.04em" }}>Room · {room.code}</div>
         )}
@@ -154,6 +188,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
   const myScore = myData.score || 0;
   const myTeam = myData.team ? TEAMS.find(t => t.id === myData.team) : null;
   const wasCorrect = q && myAnswer !== null ? checkAnswer(myAnswer, q) : false;
+  const boss = isBoss(room) && !q?._warmup; // warm-up questions are the same in every mode
   const teamScores = getTeamScores(room || {});
   const sorted = Object.entries(room?.players || {}).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   const myPos = sorted.findIndex(([n]) => n === name);
@@ -161,10 +196,10 @@ export default function StudentView({ onBack, initialCode = "" }) {
   return (
     <div style={{ minHeight: "100vh", maxWidth: 460, margin: "0 auto", padding: "1.2rem", display: "flex", flexDirection: "column" }}>
       {/* Header — hidden on leaderboard/end (those stand alone) */}
-      {!["leaderboard", "end"].includes(phase) && (
+      {!["leaderboard", "end", "intro", "boss"].includes(phase) && (
       <div className="flex justify-between items-center mb-3" style={{ gap: "0.6rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
-          <SABlob name={name} size={38} color={myTeam?.color} />
+          {boss ? <MiniAvatar room={room} name={name} /> : <SABlob name={name} size={38} color={myTeam?.color} />}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1.15rem", lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
             {myTeam && <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.78rem", color: myTeam.color, fontWeight: 700 }}><SAIcon name={myTeam.icon} size={13} color={myTeam.color} />{myTeam.name}</div>}
@@ -178,14 +213,20 @@ export default function StudentView({ onBack, initialCode = "" }) {
             <span style={{ fontSize: "1rem", fontWeight: 900, marginLeft: 1 }}>{bigText ? "−" : "+"}</span>
           </button>
           <div style={{ background: "var(--sun)", color: "var(--on-light)", borderRadius: 12, padding: "0.4rem 0.9rem", textAlign: "right", lineHeight: 1 }}>
-            <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.55rem", letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7, marginBottom: "0.15rem" }}>Score</div>
+            <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.55rem", letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7, marginBottom: "0.15rem" }}>{boss ? "Damage" : "Score"}</div>
             <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.35rem" }}><SARollingNumber value={myScore} /></div>
           </div>
         </div>
       </div>
       )}
 
-      {phase === "leaderboard" || phase === "end" ? (
+      {phase === "intro" ? (
+        <PhoneIntro room={room} name={name} onPick={chooseAvatar} />
+      ) : phase === "boss" ? (
+        <PhoneBossRound room={room} name={name} />
+      ) : phase === "end" && isBoss(room) ? (
+        <PhoneBossEnd room={room} name={name} />
+      ) : phase === "leaderboard" || phase === "end" ? (
         <StudentLeaderboard room={room} name={name} showReview={showReview} setShowReview={setShowReview} />
       ) : phase === "warmup_done" ? (
         <div style={{ position: "fixed", inset: 0, background: "var(--leaf)", color: "var(--on-light)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "0.9rem" }}>
@@ -196,7 +237,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         </div>
       ) : phase === "question" && q ? (
         <div style={{ zoom: bigText ? 1.3 : 1, flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
-          {(() => {
+          {boss ? <PhoneBattleBar room={room} /> : (() => {
             const total = getTimeLimit(q);
             const isSong = q.type === "song_words";
             const urgent = !isSong && room.timeLeft <= 5 && !room.paused;
@@ -224,6 +265,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
             storyOrder={storyOrder} setStoryOrder={setStoryOrder}
             matchState={matchState} setMatchState={setMatchState}
             guessed={guessed} setGuessed={setGuessed}
+            locked={boss && !bet}
+            betPanel={boss ? <BetPanel room={room} player={myData} bet={bet} answered={myAnswer !== null} onBet={v => { if (myAnswer === null && cardsLeft(room, myData, v) > 0) setBet(v); }} /> : null}
             room={room} />
         </div>
       ) : null}
@@ -240,7 +283,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         const accent = win ? "var(--leaf)" : "var(--tomato)";
         const headline = isSong ? (wasCorrect ? "Perfect!" : tally.points > 0 ? "Nice listening!" : "Keep listening!")
           : !answered ? "Time's up!" : wasCorrect ? "Correct!" : "Missed!";
-        const sub = isSong ? `+${tally.points} points · ${tally.real} of ${tally.totalReal} real words, ${tally.fake} fake`
+        const sub = boss ? phoneHit(room, name, win, answered) : isSong ? `+${tally.points} points · ${tally.real} of ${tally.totalReal} real words, ${tally.fake} fake`
           : !answered ? "No answer this round." : wasCorrect ? `+${(streak >= 2 ? 1250 : 1000).toLocaleString()} points${streak >= 2 ? " · on a streak!" : ""}` : "Streak ended.";
         const ansText = q ? (
           q.type === "word_match" ? "Match all pairs correctly"
@@ -310,8 +353,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
               </div>
             )}
             <div style={{ marginTop: "1.6rem", background: "var(--cream)", borderRadius: 16, padding: "0.9rem 2rem", minWidth: 200, boxShadow: "0 0 0 3px rgba(253,243,221,0.35)" }}>
-              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.62rem", letterSpacing: "0.14em", color: accent, textTransform: "uppercase", marginBottom: "0.15rem" }}>Your score</div>
-              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : myScore).toLocaleString()}</div>
+              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.62rem", letterSpacing: "0.14em", color: accent, textTransform: "uppercase", marginBottom: "0.15rem" }}>{boss ? "Your damage" : "Your score"}</div>
+              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : boss && win ? myScore + hitFor(room, name) : myScore).toLocaleString()}</div>
             </div>
           </div>
         );

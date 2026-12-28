@@ -305,6 +305,7 @@ export const defaultRoom = () => ({
   questions: [],
   timeLeft: 25,
   answers: {},
+  boss: null, // Boss Battle: see lib/boss.js
   topic: "",
   gameType: "mixed",
   teamCount: 2,
