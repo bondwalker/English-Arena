@@ -236,6 +236,58 @@ export function PhoneBossRound({ room, name }) {
   );
 }
 
+// ─── Phone: my mistakes, with a button to copy them all ──────────────────────
+// "Which word does not belong?" makes no sense later without the words themselves
+const wordList = (q) => (q.type === "odd_one_out" && q.options ? q.options.join(", ") : "");
+
+// Hangman explanations only repeat the word, so leave them out
+const why = (q) => (q.type === "hangman" ? "" : q.explanation || "");
+
+export const mistakesText = (room, wrong) => [
+  "My English Arena mistakes",
+  [room.topic, new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join(" – "),
+  ...wrong.map((q, i) => [
+    `\n${i + 1}. ${reviewPrompt(q)}`,
+    wordList(q) && `Words: ${wordList(q)}`,
+    `Answer: ${reviewAnswer(q)}`,
+    why(q) && `Why: ${why(q)}`,
+  ].filter(Boolean).join("\n")),
+].join("\n");
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  // older phones
+  const box = document.createElement("textarea");
+  box.value = text;
+  box.readOnly = true;
+  box.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.append(box);
+  box.select();
+  box.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  box.remove();
+  return ok;
+}
+
+function Mistakes({ room, wrong }) {
+  const [state, setState] = useState("");
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => setState(""), 4000);
+    return () => clearTimeout(t);
+  }, [state]);
+  if (!wrong.length) return <p>No mistakes. The goblin is very embarrassed!</p>;
+  return (
+    <>
+      <button className="bb-plain" aria-live="polite" onClick={async () => setState(await copyText(mistakesText(room, wrong)) ? "ok" : "no")}>
+        {state === "ok" ? "Copied! Now paste it in your notes" : state === "no" ? "Sorry, your phone can’t copy this" : "Copy my mistakes"}
+      </button>
+      <ul className="bb-rev">{wrong.map((q, i) => <li key={i}>{reviewPrompt(q)}{wordList(q) && <span className="bb-words">{wordList(q)}</span>}<b>{reviewAnswer(q)}</b>{why(q)}</li>)}</ul>
+    </>
+  );
+}
+
 // ─── Phone: end of the game ──────────────────────────────────────────────────
 export function PhoneBossEnd({ room, name }) {
   const [open, setOpen] = useState(false);
@@ -259,9 +311,7 @@ export function PhoneBossEnd({ room, name }) {
         {me && <p><strong>{num(me.score)}</strong> damage · {me.right} right · best streak {me.streak}</p>}
         <p>{beaten ? "Your class beat the goblin!" : "The goblin escaped this time."}</p>
         <button className="bb-big" style={{ alignSelf: "stretch" }} onClick={() => setOpen(o => !o)}>{open ? "Back to the leaderboard" : "My mistakes"}</button>
-        {!open ? <Table rows={rows} me={name} /> : wrong.length ? (
-          <ul className="bb-rev">{wrong.map((q, i) => <li key={i}>{reviewPrompt(q)}<b>{reviewAnswer(q)}</b>{q.explanation}</li>)}</ul>
-        ) : <p>No mistakes. The goblin is very embarrassed!</p>}
+        {!open ? <Table rows={rows} me={name} /> : <Mistakes room={room} wrong={wrong} />}
       </div></div>
     </div>
   );

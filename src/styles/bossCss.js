@@ -100,6 +100,7 @@ const bossCss = `
   .bb-tag{display:inline-block;align-self:flex-start;background:var(--night);color:#ffce47;border-radius:10px;padding:6px 14px;font-weight:700;font-size:16px}
   .bb-rev{list-style:none;padding:0;margin:0;display:grid;gap:10px;text-align:left}
   .bb-rev li{background:#fff;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
+  .bb-words{display:block;color:#5d5a5f}
   .bb-rev b{display:block;font-size:16px;margin:2px 0}
   @media(max-width:860px){.bb-screen{grid-template-columns:minmax(0,1fr)}.bb-screen .bb-stage{height:320px}.bb-gob{width:190px;left:62%}.bb-table.two{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}}
   @keyframes bb-breathe{50%{transform:scale(1.02,.975)}}
