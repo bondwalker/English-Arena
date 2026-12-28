@@ -102,10 +102,6 @@ export function bossTable(players) {
   return rows.map(r => ({ ...r, rank: 1 + rows.filter(x => x.score > r.score).length }));
 }
 
-// Every student gets an animal, always the same one for the same name.
-const ANIMALS = ["wolf", "shark", "tiger", "eagle"];
-export const animalFor = (name) => ANIMALS[[...String(name)].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % 4];
-
 // The goblin's own grammar is always wrong. That's the joke.
 export const GOBLIN_LINES = {
   intro: ["You no can beat me!"],

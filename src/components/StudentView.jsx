@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
-import { PhoneIntro, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { PhoneIntro, MyAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { pickAvatar } from "../lib/bossArt.js";
 import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
@@ -42,7 +43,9 @@ export default function StudentView({ onBack, initialCode = "" }) {
       if (!s) { setError(db ? "Room not found — make sure your teacher has the game open." : "Room not found. Check the code."); return; }
       if (s.code !== trimCode) { setError("Wrong code — ask your teacher!"); return; }
 
-      const playerData = { score: 0, streak: 0, team: (s.players || {})[name.trim()]?.team || null };
+      // Look at who is in the room right now, so two students don't get the same avatar
+      const live = db ? (await fetchRoom(trimCode)) || s : s;
+      const playerData = { score: 0, streak: 0, team: (s.players || {})[name.trim()]?.team || null, avatar: pickAvatar(live.players, name.trim()) };
 
       if (db) {
         // Write ONLY to the player's own path — do NOT overwrite the teacher's full room state
@@ -155,7 +158,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
     const others = Math.max(0, Object.keys(room?.players || {}).length - 1);
     return (
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "1.1rem" }}>
-        <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>
+        {isBoss(room) ? <MyAvatar room={room} name={name} /> : <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>}
         <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>You're in, {name}!</h2>
         <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>Waiting for your teacher to start the game.</p>
         {room?.code && (
@@ -187,7 +190,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       {!["leaderboard", "end", "intro", "boss"].includes(phase) && (
       <div className="flex justify-between items-center mb-3" style={{ gap: "0.6rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
-          <SABlob name={name} size={38} color={myTeam?.color} />
+          {boss ? <MiniAvatar room={room} name={name} /> : <SABlob name={name} size={38} color={myTeam?.color} />}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1.15rem", lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
             {myTeam && <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.78rem", color: myTeam.color, fontWeight: 700 }}><SAIcon name={myTeam.icon} size={13} color={myTeam.color} />{myTeam.name}</div>}
@@ -209,7 +212,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       )}
 
       {phase === "intro" ? (
-        <PhoneIntro room={room} />
+        <PhoneIntro room={room} name={name} />
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (

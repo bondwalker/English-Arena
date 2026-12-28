@@ -5,6 +5,7 @@ import { BossStrip, HostIntro, HostBossRound, HostBossEnd } from "./Boss.jsx";
 import { isBoss, newBoss, scoreBossRound, reviveBoss, BET_SECONDS } from "../lib/boss.js";
 import { ClassSummary, hasSummary } from "./Study.jsx";
 import { countRound } from "../lib/skills.js";
+import { uniqueAvatars } from "../lib/bossArt.js";
 import { QUESTION_BANK } from "../data/questions.js";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
@@ -562,7 +563,7 @@ export default function HostView({ onBack }) {
       if (!q) return prev;
       const boss = isBoss(prev) ? newBoss(Object.keys(prev.players || {}).length, qs.length - warmupCount) : null;
       const phase = boss ? "intro" : "question";
-      return { ...prev, phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
+      return { ...prev, ...(boss ? { players: uniqueAvatars(prev.players) } : {}), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
     });
   };
 
