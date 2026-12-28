@@ -13,6 +13,12 @@ const css = `
   .st-card h3{font-size:22px}
   .st-card div{background:#fff;border-radius:12px;padding:11px 13px;display:grid;gap:4px}
   .st-card div>b{font-size:18px;line-height:1.25}
+  .st-mist{display:grid;gap:12px}
+  .st-copy{font:700 16px/1.25 'DM Sans',sans-serif;min-height:48px;border:3px solid #14183d;border-radius:14px;background:#fff5df;color:#14183d;padding:10px 18px;cursor:pointer}
+  .st-rev{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+  .st-rev li{background:#fff;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
+  .st-rev b{display:block;font-size:16px;margin:2px 0}
+  .st-words{display:block;color:#5d5a5f}
   .st-class{background:#fff5df;border-radius:22px;padding:clamp(18px,3vw,36px);margin-top:18px;display:grid;gap:20px;scroll-margin-top:12px}
   .st-class h2{font-size:clamp(26px,3vw,38px)}
   .st-class h3{font-size:22px;margin-bottom:10px}
@@ -75,6 +81,47 @@ export function StudyNext({ advice, style }) {
       ))}
       {advice.strong && <p><b>You were strong in:</b> {advice.strong.name}</p>}
     </section>
+  );
+}
+
+// ─── Phone: my mistakes, with a button to copy them all ──────────────────────
+// "Which word does not belong?" makes no sense later without the words themselves
+const wordList = (q) => (q.type === "odd_one_out" && q.options ? q.options.join(", ") : "");
+
+// "Which sentence has a mistake?" is answered by a wrong sentence, so show the correct one too
+const corrected = (q) => (q.type === "spot_sentence" ? q.fix || "" : "");
+// Hangman explanations only repeat the word, so leave them out
+const why = (q) => (q.type === "hangman" ? "" : q.explanation || "");
+
+export const mistakesText = (room, wrong, advice) => [
+  "My English Arena mistakes",
+  [room.topic, new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join(" – "),
+  adviceText(advice),
+  ...wrong.map((q, i) => [
+    `\n${i + 1}. ${reviewPrompt(q)}`,
+    wordList(q) && `Words: ${wordList(q)}`,
+    `${corrected(q) ? "Wrong sentence" : "Answer"}: ${reviewAnswer(q)}`,
+    corrected(q) && `Correct sentence: ${corrected(q)}`,
+    why(q) && `Why: ${why(q)}`,
+  ].filter(Boolean).join("\n")),
+].filter(Boolean).join("\n");
+
+export function Mistakes({ room, wrong, advice, none = "No mistakes. Well done!" }) {
+  const [state, setState] = useState("");
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => setState(""), 4000);
+    return () => clearTimeout(t);
+  }, [state]);
+  if (!wrong.length) return <p>{none}</p>;
+  return (
+    <div className="st st-mist">
+      <style>{css}</style>
+      <button className="st-copy" aria-live="polite" onClick={async () => setState(await copyText(mistakesText(room, wrong, advice)) ? "ok" : "no")}>
+        {state === "ok" ? "Copied! Now paste it in your notes" : state === "no" ? "Sorry, your phone can’t copy this" : "Copy my mistakes"}
+      </button>
+      <ul className="st-rev">{wrong.map((q, i) => <li key={i}>{reviewPrompt(q)}{wordList(q) && <span className="st-words">{wordList(q)}</span>}{corrected(q) ? <><span className="st-words">✗ {reviewAnswer(q)}</span><b>✓ {corrected(q)}</b></> : <b>{reviewAnswer(q)}</b>}{why(q)}</li>)}</ul>
+    </div>
   );
 }
 

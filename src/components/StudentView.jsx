@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
-import { PhoneIntro, MyAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
+import { PhoneIntro, MyAvatar, ChooseAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
 import { pickAvatar } from "../lib/bossArt.js";
 import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
@@ -118,6 +118,14 @@ export default function StudentView({ onBack, initialCode = "" }) {
     return () => clearTimeout(t);
   }, [myAnswer, room?.phase, room?.qIndex, !!room?.answers?.[name]]);
 
+  // Boss Battle: save only this student's avatar, never the whole room
+  const chooseAvatar = (avatar) => {
+    if (!room?.code) return;
+    if (db) { set(ref(db, `rooms/${room.code}/players/${name}/avatar`), avatar).catch(() => {}); return; }
+    const s = read();
+    if (s?.players?.[name]) write({ ...s, players: { ...s.players, [name]: { ...s.players[name], avatar } } });
+  };
+
   if (step === "join") return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1.5rem", maxWidth: 430, margin: "0 auto" }}>
       <button className="btn btn-sm btn-ghost mb-3" onClick={onBack} style={{ alignSelf: "flex-start", border: "none", opacity: 0.7 }}>← Back</button>
@@ -161,6 +169,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
         {isBoss(room) ? <MyAvatar room={room} name={name} /> : <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>}
         <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>You're in, {name}!</h2>
         <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>Waiting for your teacher to start the game.</p>
+        {isBoss(room) && <ChooseAvatar room={room} name={name} onPick={chooseAvatar} />}
         {room?.code && (
           <div style={{ marginTop: "0.6rem", background: "var(--sun)", color: "var(--on-light)", fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.5rem", padding: "0.8rem 2.2rem", borderRadius: 16, letterSpacing: "0.04em" }}>Room · {room.code}</div>
         )}
@@ -212,7 +221,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       )}
 
       {phase === "intro" ? (
-        <PhoneIntro room={room} name={name} />
+        <PhoneIntro room={room} name={name} onPick={chooseAvatar} />
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (

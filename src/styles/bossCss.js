@@ -113,10 +113,13 @@ const bossCss = `
   .bb-phone .bb-side h2{font-size:27px}
   .bb-phone .bb-crown{width:120px;bottom:10%}
   .bb-tag{display:inline-block;align-self:flex-start;background:var(--night);color:#ffce47;border-radius:10px;padding:6px 14px;font-weight:700;font-size:16px}
-  .bb-rev{list-style:none;padding:0;margin:0;display:grid;gap:10px;text-align:left}
-  .bb-rev li{background:#fff;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}
-  .bb-words{display:block;color:#5d5a5f}
-  .bb-rev b{display:block;font-size:16px;margin:2px 0}
+  .bb-choose{background:#fff5df;color:#14183d;border-radius:20px;padding:14px;width:100%;max-width:400px;text-align:center}
+  .bb-choose p{margin:0;font-size:18px}.bb-choose .small{font-size:14px;margin-top:8px}
+  .bb-choose>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:10px}
+  .bb-choose button{padding:3px;min-height:52px;border:3px solid transparent;border-radius:14px;background:#fff}
+  .bb-choose button[aria-pressed=true]{border-color:#14183d;background:#ffce47}
+  .bb-choose button:disabled{opacity:.28;filter:grayscale(1);cursor:default}
+  .bb-choose img{display:block;width:100%;aspect-ratio:1}
   @media(max-width:860px){.bb-screen{grid-template-columns:minmax(0,1fr)}.bb-screen .bb-stage{height:320px}.bb-gob{width:230px;left:62%}.bb-table.two{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-template-rows:none!important}}
   @keyframes bb-breathe{50%{transform:scale(1.02,.975)}}
   @keyframes bb-hurt{25%{transform:translateX(-16px) rotate(-6deg)}75%{transform:translateX(16px) rotate(6deg)}}

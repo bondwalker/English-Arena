@@ -24,7 +24,9 @@ export function pickAvatar(players, name) {
 export function uniqueAvatars(players) {
   const out = {};
   Object.entries(players || {}).forEach(([name, p]) => {
-    const clash = !AVATARS.includes(p.avatar) || Object.values(out).some(o => o.avatar === p.avatar);
+    const used = new Set(Object.values({ ...players, ...out }).map(o => o.avatar));
+    const spare = AVATARS.some(a => !used.has(a)); // with more than 20 students, sharing is fine
+    const clash = !AVATARS.includes(p.avatar) || spare && Object.values(out).some(o => o.avatar === p.avatar);
     out[name] = clash ? { ...p, avatar: pickAvatar({ ...players, ...out, [name]: { ...p, avatar: null } }, name) } : p;
   });
   return out;

@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import bossCss from "../styles/bossCss.js";
-import { goblinImg, goblinHead, avatarImg, avatarOf, preloadGoblin, CROWN } from "../lib/bossArt.js";
+import { AVATARS, goblinImg, goblinHead, avatarImg, avatarOf, preloadGoblin, CROWN } from "../lib/bossArt.js";
 import { play, soundOn, setSound } from "../lib/bossSound.js";
 import { BETS, cardsLeft, betFor, hitFor, bossTable, goblinLine } from "../lib/boss.js";
 import { reviewPrompt, reviewAnswer } from "../lib/utils.js";
-import { StudyNext, adviceFor, adviceText, copyText, wrongQuestions } from "./Study.jsx";
+import { StudyNext, Mistakes, adviceFor, wrongQuestions } from "./Study.jsx";
 import { Confetti } from "./ui.jsx";
 
 const num = (n) => (n || 0).toLocaleString();
@@ -102,7 +102,8 @@ export function HostIntro({ room, onStart }) {
   );
 }
 
-export function PhoneIntro({ room, name }) {
+export function PhoneIntro({ room, name, onPick }) {
+  const [choosing, setChoosing] = useState(false);
   return (
     <div className="bb"><BossCss /><div className="bb-phone">
       <Stage room={room} boss={room.boss} mood="idle" me={{ name, mood: "idle" }} line={goblinLine("intro")} />
@@ -110,6 +111,8 @@ export function PhoneIntro({ room, name }) {
         <h2>You’re going to fight a goblin!</h2>
         <Rules />
         <span className="bb-tag">Your teacher will start the battle.</span>
+        <button className="bb-plain" onClick={() => setChoosing(v => !v)}>{choosing ? "Done" : "Change my avatar"}</button>
+        {choosing && <ChooseAvatar room={room} name={name} onPick={onPick} />}
       </div>
     </div></div>
   );
@@ -250,46 +253,6 @@ export function PhoneBossRound({ room, name }) {
   );
 }
 
-// ─── Phone: my mistakes, with a button to copy them all ──────────────────────
-// "Which word does not belong?" makes no sense later without the words themselves
-const wordList = (q) => (q.type === "odd_one_out" && q.options ? q.options.join(", ") : "");
-
-// "Which sentence has a mistake?" is answered by a wrong sentence, so show the correct one too
-const corrected = (q) => (q.type === "spot_sentence" ? q.fix || "" : "");
-// Hangman explanations only repeat the word, so leave them out
-const why = (q) => (q.type === "hangman" ? "" : q.explanation || "");
-
-export const mistakesText = (room, wrong, advice) => [
-  "My English Arena mistakes",
-  [room.topic, new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })].filter(Boolean).join(" – "),
-  adviceText(advice),
-  ...wrong.map((q, i) => [
-    `\n${i + 1}. ${reviewPrompt(q)}`,
-    wordList(q) && `Words: ${wordList(q)}`,
-    `${corrected(q) ? "Wrong sentence" : "Answer"}: ${reviewAnswer(q)}`,
-    corrected(q) && `Correct sentence: ${corrected(q)}`,
-    why(q) && `Why: ${why(q)}`,
-  ].filter(Boolean).join("\n")),
-].filter(Boolean).join("\n");
-
-function Mistakes({ room, wrong, advice }) {
-  const [state, setState] = useState("");
-  useEffect(() => {
-    if (!state) return;
-    const t = setTimeout(() => setState(""), 4000);
-    return () => clearTimeout(t);
-  }, [state]);
-  if (!wrong.length) return <p>No mistakes. The goblin is very embarrassed!</p>;
-  return (
-    <>
-      <button className="bb-plain" aria-live="polite" onClick={async () => setState(await copyText(mistakesText(room, wrong, advice)) ? "ok" : "no")}>
-        {state === "ok" ? "Copied! Now paste it in your notes" : state === "no" ? "Sorry, your phone can’t copy this" : "Copy my mistakes"}
-      </button>
-      <ul className="bb-rev">{wrong.map((q, i) => <li key={i}>{reviewPrompt(q)}{wordList(q) && <span className="bb-words">{wordList(q)}</span>}{corrected(q) ? <><span className="bb-words">✗ {reviewAnswer(q)}</span><b>✓ {corrected(q)}</b></> : <b>{reviewAnswer(q)}</b>}{why(q)}</li>)}</ul>
-    </>
-  );
-}
-
 // ─── Phone: end of the game ──────────────────────────────────────────────────
 export function PhoneBossEnd({ room, name }) {
   const [open, setOpen] = useState(false);
@@ -315,7 +278,7 @@ export function PhoneBossEnd({ room, name }) {
         <p>{beaten ? "Your class beat the goblin!" : "The goblin escaped this time."}</p>
         <StudyNext advice={advice} />
         <button className="bb-big" style={{ alignSelf: "stretch" }} onClick={() => setOpen(o => !o)}>{open ? "Back to the leaderboard" : "My mistakes"}</button>
-        {!open ? <Table room={room} rows={rows} me={name} /> : <Mistakes room={room} wrong={wrong} advice={advice} />}
+        {!open ? <Table room={room} rows={rows} me={name} /> : <Mistakes room={room} wrong={wrong} advice={advice} none="No mistakes. The goblin is very embarrassed!" />}
       </div></div>
     </div>
   );
@@ -327,4 +290,22 @@ export const MiniAvatar = ({ room, name }) => <img src={avatarImg(avatarOf(room.
 // ─── Phone: your avatar while you wait for the game ──────────────────────────
 export function MyAvatar({ room, name }) {
   return <div className="bb"><BossCss /><div className="bb-wait"><Avatar room={room} name={name} mood="happy" /></div></div>;
+}
+
+// ─── Phone: choose your avatar, before the battle starts ─────────────────────
+const niceName = (a) => a.replace("-", " ").replace("person", "").trim();
+export function ChooseAvatar({ room, name, onPick }) {
+  const mine = avatarOf(room.players, name);
+  const taken = new Set(Object.entries(room.players || {}).filter(([n]) => n !== name).map(([, p]) => p?.avatar));
+  const full = AVATARS.every(a => a === mine || taken.has(a)); // more than 20 students: sharing is fine
+  return (
+    <div className="bb bb-choose"><BossCss />
+      <p><b>Choose your avatar</b></p>
+      <div>{AVATARS.map(a => {
+        const gone = taken.has(a) && !full && a !== mine;
+        return <button key={a} disabled={gone} aria-pressed={a === mine} aria-label={`${niceName(a)}${gone ? ", taken" : ""}`} onClick={() => onPick(a)}><Pic src={avatarImg(a, a === mine ? "happy" : "idle")} /></button>;
+      })}</div>
+      <p className="small">Faded avatars belong to other students.</p>
+    </div>
+  );
 }

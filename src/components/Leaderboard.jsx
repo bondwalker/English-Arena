@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, Confetti } from "./ui.jsx";
 import { TEAMS, getTeamScores, reviewPrompt, reviewAnswer, computeAwards } from "../lib/utils.js";
 import { TeamIcon } from "./ui.jsx";
-import { StudyNext, adviceFor } from "./Study.jsx";
+import { StudyNext, Mistakes, adviceFor, hasSummary, wrongQuestions } from "./Study.jsx";
 
 // ─── Leaderboard (host view) ──────────────────────────────────────────────────
 export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPlayAgain, onShareRecap }) {
@@ -225,6 +225,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
   const topScore = sorted.length ? scoreOf(sorted[0]) : 0;
   const tiedTop = sorted.filter(e => scoreOf(e) === topScore).length;
 
+  const [showMistakes, setShowMistakes] = useState(false);
   // ── End: student winner screen (screen 12) ──
   if (isEnd) {
     const won = myRank === 1;
@@ -240,7 +241,13 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
           <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.12em", textTransform: "uppercase", fontWeight: 700, marginBottom: "0.3rem" }}>Final score</div>
           <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "3.4rem", lineHeight: 1 }}>{myScore.toLocaleString()}</div>
         </div>
-        <StudyNext advice={adviceFor(room, name)} style={{ margin: "0 auto 1.6rem", maxWidth: 360 }} />
+        <StudyNext advice={adviceFor(room, name)} style={{ margin: "0 auto 1rem", maxWidth: 360 }} />
+        {hasSummary(room) && room.players?.[name]?.nAnswered > 0 && (
+          <div style={{ maxWidth: 360, margin: "0 auto 1.8rem", display: "grid", gap: "0.9rem" }}>
+            <button className="btn btn-full" style={{ background: "#ff3d8f", borderColor: "#ff3d8f", color: "var(--on-light)", fontSize: "1.05rem", padding: "0.9rem" }} onClick={() => setShowMistakes(v => !v)}>{showMistakes ? "Hide my mistakes" : "My mistakes"}</button>
+            {showMistakes && <Mistakes room={room} wrong={wrongQuestions(room, name)} advice={adviceFor(room, name)} />}
+          </div>
+        )}
         <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Fancy a rematch to settle it?` : won ? `Top of the class, ${name}. Want to defend your crown?` : `Nice game, ${name}. Ready for a rematch?`}</p>
         <button className="btn btn-coral btn-full" style={{ fontSize: "1.05rem", padding: "1rem", maxWidth: 360, margin: "0 auto" }} onClick={() => window.location.assign(window.location.pathname)}>Play again</button>
         {reviewSection}
