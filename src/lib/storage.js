@@ -20,3 +20,8 @@ export const writeFont  = (v) => { try { localStorage.setItem(FONT_KEY, v ? "lar
 const SOLO_BEST_KEY = "englishgame_solo_best";
 export const readSoloBest  = () => { try { return JSON.parse(localStorage.getItem(SOLO_BEST_KEY) || "{}"); } catch { return {}; } };
 export const writeSoloBest = (v) => { try { localStorage.setItem(SOLO_BEST_KEY, JSON.stringify(v)); } catch {} };
+
+// Practise solo: remember the student's avatar on this device
+const AVATAR_KEY = "englishgame_avatar";
+export const readAvatar = () => { try { return localStorage.getItem(AVATAR_KEY) || ""; } catch { return ""; } };
+export const writeAvatar = (a) => { try { localStorage.setItem(AVATAR_KEY, a); } catch {} };

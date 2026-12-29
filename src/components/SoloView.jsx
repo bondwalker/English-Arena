@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
 import { SAIcon, SAStreakMeter, SAConfetti } from "./ui.jsx";
+import { SoloIntro, SoloBattle, SoloBossEnd, newBattle, battleResults, battleStreak } from "./SoloBoss.jsx";
+import { StudyNext, adviceText } from "./Study.jsx";
+import { goblinHead } from "../lib/bossArt.js";
+import { studyAdvice } from "../lib/skills.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { QUESTION_BANK } from "../data/questions.js";
 import { checkAnswer, reviewPrompt, reviewAnswer, rearrangeAnswer, storyInOrder, correctedSentence, typesForMode, stressBreakdown, ordinal, shuffle, themeFor, hasQuestionsFor } from "../lib/utils.js";
@@ -16,6 +20,8 @@ export default function SoloView({ onBack }) {
   const [results, setResults]       = useState([]);
   const [streak, setStreak]         = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [playBoss, setPlayBoss]     = useState(false);  // Quiz or Boss Battle
+  const [battle, setBattle]         = useState(null);   // the Boss Battle being played, or null for a quiz
   const [faves, setFaves]           = useState(() => readFaves());
   const [topicFilter, setTopicFilter] = useState("all");
   const [soloBest, setSoloBest]     = useState(null); // {prevPct, prevStreak, best, newPct, newStreak, firstTime}
@@ -38,11 +44,16 @@ export default function SoloView({ onBack }) {
   const [guessed, setGuessed]         = useState([]);
 
   const q = questions[qIndex] || null;
+  const topicName = QUESTION_BANK[selectedTopic]?.label || (gameType === "stress_battle" ? QUESTION_BANK.stress_battle.label : "");
+
+  const resetAnswer = () => {
+    setMyAnswer(null);
+    setRearranged([]); setUsedIdx([]); setStoryOrder([]); setMatchState({sel:null,matched:{}}); setGuessed([]);
+  };
 
   useEffect(() => {
     if (phase !== "question" || !q) return;
-    setMyAnswer(null);
-    setRearranged([]); setUsedIdx([]); setStoryOrder([]); setMatchState({sel:null,matched:{}}); setGuessed([]);
+    resetAnswer();
   }, [qIndex, phase]);
 
   const handleAnswer = (ans) => {
@@ -74,13 +85,15 @@ export default function SoloView({ onBack }) {
       ? QUESTION_BANK.stress_battle.questions
       : gameType === "mixed" ? bank : bank.filter(q => typesForMode(gameType).includes(q.type));
     if (!pool.length) return;
-    const shuffled = shuffle(pool);
-    setQuestions(shuffled.slice(0, Math.min(qCount, shuffled.length)));
+    const picked = shuffle(pool).slice(0, Math.min(qCount, pool.length));
+    setQuestions(picked);
+    setBattle(playBoss ? newBattle(picked, topicName) : null);
+    resetAnswer();
     setQIndex(0);
     setResults([]);
     setStreak(0);
     setBestStreak(0);
-    setPhase(selectedTopic && QUESTION_BANK[selectedTopic]?.intro ? "intro" : "question");
+    setPhase(selectedTopic && QUESTION_BANK[selectedTopic]?.intro ? "intro" : playBoss ? "bossintro" : "question");
   };
 
   const retryMissed = () => {
@@ -88,6 +101,8 @@ export default function SoloView({ onBack }) {
     if (!missed.length) return;
     const shuffled = shuffle(missed);
     setQuestions(shuffled);
+    if (battle) setBattle(newBattle(shuffled, topicName));
+    resetAnswer();
     setQIndex(0);
     setResults([]);
     setStreak(0);
@@ -101,7 +116,7 @@ export default function SoloView({ onBack }) {
     writeFaves(next);
   };
 
-  const restart = () => { setPhase("setup"); setQuestions([]); setQIndex(0); setResults([]); setStreak(0); setBestStreak(0); };
+  const restart = () => { setPhase("setup"); setBattle(null); setQuestions([]); setQIndex(0); setResults([]); setStreak(0); setBestStreak(0); };
 
   const noStressBattle = new Set(["verb_tenses","present_perfect"]);
   const cleanLabel = (l) => l.replace(/^[^\w]+\s*/, "");
@@ -216,7 +231,16 @@ export default function SoloView({ onBack }) {
             : <p style={{fontSize:"0.75rem",color:"var(--muted)",marginBottom:"1rem",marginTop:"0.3rem"}}>{actual} questions ready</p>;
         })()}
         {!selectedTopic && !stressMode && <div style={{marginBottom:"1rem"}}/>}
-        <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>Start Practising →</button>
+        <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>How do you want to play?</div>
+        <div className="flex gap-1 mb-3">
+          {[[false,"Quiz","Answer and learn"],[true,"Boss Battle","Bet and beat the goblin"]].map(([v,l,d]) => (
+            <button key={l} aria-pressed={playBoss===v} onClick={() => setPlayBoss(v)} style={{flex:1,padding:"0.75rem 0.6rem",borderRadius:12,cursor:"pointer",textAlign:"center",border:`2px solid ${playBoss===v?"#ff3d8f":"var(--line)"}`,background:playBoss===v?"rgba(255,61,143,0.16)":"var(--paper)",color:"var(--ink)"}}>
+              <span style={{display:"block",fontFamily:"'Fraunces',serif",fontWeight:800,fontSize:"1.05rem"}}>{v && <img src={goblinHead("idle")} alt="" style={{height:30,verticalAlign:"-8px",marginRight:6}}/>}{l}</span>
+              <span style={{fontSize:"0.85rem",color:"var(--ink-soft)"}}>{d}</span>
+            </button>
+          ))}
+        </div>
+        <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>{playBoss ? "Fight the goblin →" : "Start Practising →"}</button>
         </div>
         </div>
       </div>
@@ -250,10 +274,22 @@ export default function SoloView({ onBack }) {
             <p style={{fontSize:"0.83rem",marginTop:"0.3rem",lineHeight:1.55,color:"var(--ink-soft)"}}>{intro.tip}</p>
           </div>
         )}
-        <button className="btn btn-teal btn-full" onClick={() => setPhase("question")}>Start Practising →</button>
+        <button className="btn btn-teal btn-full" onClick={() => setPhase(battle ? "bossintro" : "question")}>{battle ? "Next: meet the goblin →" : "Start Practising →"}</button>
       </div>
     );
   }
+
+  // ── BOSS BATTLE ────────────────────────────────────────────────────────────
+  if (battle && phase === "bossintro") return <SoloIntro room={battle} setRoom={setBattle} onBack={restart} onStart={() => { window.scrollTo(0, 0); setPhase("question"); }} />;
+  if (battle && phase === "question") return (
+    <SoloBattle room={battle} setRoom={setBattle} onExit={restart} resetAnswer={resetAnswer}
+      answerProps={{ rearranged, setRearranged, usedIdx, setUsedIdx, storyOrder, setStoryOrder, matchState, setMatchState, guessed, setGuessed }}
+      onFinish={(room) => { setResults(battleResults(room)); setBestStreak(battleStreak(room)); setPhase("done"); }} />
+  );
+  if (battle && phase === "done") return (
+    <SoloBossEnd room={battle} onAgain={() => { window.scrollTo(0, 0); loadQuestions(); }} onRetry={() => { window.scrollTo(0, 0); retryMissed(); }} onNewTopic={restart} onHome={onBack}
+      best={soloBest && !soloBest.firstTime && (soloBest.newPct || soloBest.newStreak) ? <span className="bb-tag">New personal best on this topic!</span> : null} />
+  );
 
   // ── DONE ───────────────────────────────────────────────────────────────────
   if (phase === "done") {
@@ -264,6 +300,7 @@ export default function SoloView({ onBack }) {
     const gradeColor = pct>=70?"var(--leaf)":pct>=50?"var(--sun)":"var(--cobalt)";
     const cheer = pct>=90?"You've really mastered this one.":pct>=70?"You're getting stronger every round.":pct>=50?"Solid progress — keep it up!":"Every mistake is a step forward — try again and watch your score climb!";
     const topicLabel = QUESTION_BANK[selectedTopic]?.label || "Practice";
+    const advice = studyAdvice({ questions: results.map(r => r.q), wrong: results.filter(r => !r.correct).map(r => r.q), topic: topicName });
     const summary = [`=== English Arena · Practice · ${topicLabel} · ${pct}% (${correct}/${total}) ===\n`]
       .concat(results.map((r, i) => [
         `Q${i+1}. ${reviewPrompt(r.q)}`,
@@ -271,7 +308,7 @@ export default function SoloView({ onBack }) {
         r.q.explanation ? `Note: ${r.q.explanation}` : null,
         `You got it: ${r.correct ? "✓ correct" : "✗ missed"}`,
         "",
-      ].filter(Boolean).join("\n"))).join("\n");
+      ].filter(Boolean).join("\n")), adviceText(advice)).join("\n");
     const downloadSummary = () => {
       try {
         const blob = new Blob([summary], { type: "text/plain;charset=utf-8" });
@@ -314,6 +351,9 @@ export default function SoloView({ onBack }) {
             </div>
           </div>
         )}
+
+        <StudyNext style={{ marginBottom: "1.4rem" }}
+          advice={advice} />
 
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.6rem",marginBottom:"0.5rem",flexWrap:"wrap"}}>
           <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700}}>Your questions & answers</div>
