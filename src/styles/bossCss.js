@@ -112,6 +112,9 @@ const bossCss = `
   .bb-phone .bb-side{padding:18px 16px 22px;gap:14px}
   .bb-phone .bb-side h2{font-size:27px}
   .bb-phone .bb-crown{width:120px;bottom:10%}
+  .bb-answer{list-style:none;margin:0;padding:0}
+  .bb-answer li{background:#fff;border-radius:14px;padding:13px 15px;font-size:16px;line-height:1.45}
+  .bb-answer b{display:block;font-size:19px;line-height:1.3;margin:5px 0}
   .bb-tag{display:inline-block;align-self:flex-start;background:var(--night);color:#ffce47;border-radius:10px;padding:6px 14px;font-weight:700;font-size:16px}
   .bb-choose{background:#fff5df;color:#14183d;border-radius:20px;padding:14px;width:100%;max-width:400px;text-align:center}
   .bb-choose p{margin:0;font-size:18px}.bb-choose .small{font-size:14px;margin-top:8px}

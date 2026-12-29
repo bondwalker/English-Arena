@@ -34,7 +34,7 @@ function HpBar({ boss }) {
   return <div className={`bb-bar${isLow(boss) ? " low" : ""}`}><i style={{ width: `${(100 * boss.hp) / boss.max}%` }} /></div>;
 }
 
-function Stage({ room, boss, mood, line, pack, me, pop, mute, children }) {
+export function Stage({ room, boss, mood, line, pack, me, pop, mute, children }) {
   useEffect(preloadGoblin, []);
   const [on, setOn] = useState(soundOn);
   return (
@@ -75,13 +75,13 @@ export function BossStrip({ boss }) {
 }
 
 // ─── The rules, shown before the first question ──────────────────────────────
-function Rules() {
+export function Rules({ solo }) {
   return (
     <ul className="bb-rules">
       <li><Pic src={goblinImg("hurt")} /><p>Every time you answer <b>correctly</b>, you <b>hit</b> the goblin.</p></li>
       <li><Pic src={goblinImg("laugh")} /><p>Every time you answer <b>incorrectly</b>, he gets <b>stronger</b>.</p></li>
       <li><div className="bb-mini">{BETS.map(c => <i key={c.v} className={`c${c.v}`}>{c.v}</i>)}</div><p>You can <b>bet</b> 100, 300 or 500 on each answer. A bigger bet is a bigger hit, but he also heals more if you’re wrong.</p></li>
-      <li><i className="bb-av crowned"><Pic src={avatarImg("dragon", "happy")} /><Pic className="cr" src={CROWN} /></i><p>The student with the most <b>damage</b> wins the <b>crown</b>!</p></li>
+      <li><i className="bb-av crowned"><Pic src={avatarImg("dragon", "happy")} /><Pic className="cr" src={CROWN} /></i><p>{solo ? <>Knock him out to win his <b>crown</b>!</> : <>The student with the most <b>damage</b> wins the <b>crown</b>!</>}</p></li>
     </ul>
   );
 }
@@ -202,11 +202,11 @@ export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen, o
 }
 
 // ─── Phone: goblin, health and timer, always at the top of a question ────────
-export function PhoneBattleBar({ room }) {
+export function PhoneBattleBar({ room, name }) {
   const b = room.boss, urgent = room.timeLeft <= 5 && !room.paused;
   return (
     <div className="bb bb-sticky"><BossCss />
-      <div className={`bb-time${urgent ? " urgent" : ""}`}>{room.paused ? "‖" : room.timeLeft}</div>
+      {room.timeLeft === undefined ? <MiniAvatar room={room} name={name} /> : <div className={`bb-time${urgent ? " urgent" : ""}`}>{room.paused ? "‖" : room.timeLeft}</div>}
       <div className="bb-strip-main"><div><b>{roundInfo(room)}</b><b>{num(b.hp)}</b></div><HpBar boss={b} /></div>
       <div className="bb-peek"><Pic src={goblinHead(moodOf(b))} alt="The Grammar Goblin" /></div>
     </div>
@@ -305,7 +305,7 @@ export function ChooseAvatar({ room, name, onPick }) {
         const gone = taken.has(a) && !full && a !== mine;
         return <button key={a} disabled={gone} aria-pressed={a === mine} aria-label={`${niceName(a)}${gone ? ", taken" : ""}`} onClick={() => onPick(a)}><Pic src={avatarImg(a, a === mine ? "happy" : "idle")} /></button>;
       })}</div>
-      <p className="small">Faded avatars belong to other students.</p>
+      {taken.size > 0 && <p className="small">Faded avatars belong to other students.</p>}
     </div>
   );
 }

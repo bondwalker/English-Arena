@@ -213,7 +213,7 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
             {/* keyboard */}
             <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", alignItems: "center" }}>
               {["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row, r) => (
-                <div key={r} style={{ display: "flex", gap: "0.35rem", justifyContent: "center" }}>
+                <div key={r} style={{ display: "flex", gap: "min(1vw,0.35rem)", justifyContent: "center" }}>
                   {row.split("").map(L => {
                     const used = has(L);
                     const right = used && upper.includes(L);
@@ -221,7 +221,7 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
                       <button key={L} disabled={done || used} onClick={() => guess(L)}
                         className="sa-pressable"
                         style={{
-                          width: "min(9vw,2.3rem)", height: "2.8rem", borderRadius: 8, fontWeight: 800,
+                          width: "min(7.7vw,2.3rem)", padding: 0, height: "2.8rem", borderRadius: 8, fontWeight: 800,
                           fontFamily: "'JetBrains Mono',monospace", fontSize: "1rem", cursor: done || used ? "default" : "pointer",
                           border: `2px solid ${used ? (right ? "var(--leaf)" : "var(--tomato)") : "var(--line)"}`,
                           background: used ? (right ? "var(--leaf)" : "var(--tomato)") : "var(--paper)",
