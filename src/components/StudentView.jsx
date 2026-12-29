@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
 import { StudentLeaderboard } from "./Leaderboard.jsx";
 import { PhoneIntro, MyAvatar, ChooseAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
-import { pickAvatar } from "../lib/bossArt.js";
+import { pickAvatar, preloadBlob } from "../lib/bossArt.js";
 import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
@@ -118,13 +118,17 @@ export default function StudentView({ onBack, initialCode = "" }) {
     return () => clearTimeout(t);
   }, [myAnswer, room?.phase, room?.qIndex, !!room?.answers?.[name]]);
 
-  // Boss Battle: save only this student's avatar, never the whole room
+  // Save only this student's avatar, never the whole room
   const chooseAvatar = (avatar) => {
     if (!room?.code) return;
     if (db) { set(ref(db, `rooms/${room.code}/players/${name}/avatar`), avatar).catch(() => {}); return; }
     const s = read();
     if (s?.players?.[name]) write({ ...s, players: { ...s.players, [name]: { ...s.players[name], avatar } } });
   };
+
+  // Get this student's blob reactions ready before the first answer
+  const myAvatar = room?.players?.[name]?.avatar;
+  useEffect(() => { if (myAvatar && !isBoss(room)) preloadBlob(myAvatar); }, [myAvatar, room?.mode]);
 
   if (step === "join") return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "1.5rem", maxWidth: 430, margin: "0 auto" }}>
@@ -163,13 +167,13 @@ export default function StudentView({ onBack, initialCode = "" }) {
 
   if (step === "waiting") {
     const myTeam = room?.players?.[name]?.team ? TEAMS.find(t => t.id === room.players[name].team) : null;
-    const others = Math.max(0, Object.keys(room?.players || {}).length - 1);
+    const others = Object.entries(room?.players || {}).filter(([n, p]) => n !== name && p.team === myTeam?.id).length;
     return (
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "1.1rem" }}>
-        {isBoss(room) ? <MyAvatar room={room} name={name} /> : <div className="sa-anim-float"><SAIcon name="hourglass" size={54} color="var(--tomato)" /></div>}
+        {isBoss(room) ? <MyAvatar room={room} name={name} /> : <SABlob players={room?.players} name={name} mood="celebrating" size={130} color={myTeam?.color} />}
         <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>You're in, {name}!</h2>
         <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>Waiting for your teacher to start the game.</p>
-        {isBoss(room) && <ChooseAvatar room={room} name={name} onPick={chooseAvatar} />}
+        <ChooseAvatar room={room} name={name} onPick={chooseAvatar} />
         {room?.code && (
           <div style={{ marginTop: "0.6rem", background: "var(--sun)", color: "var(--on-light)", fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.5rem", padding: "0.8rem 2.2rem", borderRadius: 16, letterSpacing: "0.04em" }}>Room · {room.code}</div>
         )}
@@ -197,9 +201,9 @@ export default function StudentView({ onBack, initialCode = "" }) {
     <div style={{ minHeight: "100vh", maxWidth: 460, margin: "0 auto", padding: "1.2rem", display: "flex", flexDirection: "column" }}>
       {/* Header — hidden on leaderboard/end (those stand alone) */}
       {!["leaderboard", "end", "intro", "boss"].includes(phase) && (
-      <div className="flex justify-between items-center mb-3" style={{ gap: "0.6rem" }}>
+      <div className="flex justify-between items-center" style={{ gap: "0.6rem", marginBottom: "0.8rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
-          {boss ? <MiniAvatar room={room} name={name} /> : <SABlob name={name} size={38} color={myTeam?.color} />}
+          {boss ? <MiniAvatar room={room} name={name} /> : <SABlob players={room?.players} name={name} mood={myAnswer === null ? "thinking" : "excited"} size={52} color={myTeam?.color} />}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1.15rem", lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
             {myTeam && <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.78rem", color: myTeam.color, fontWeight: 700 }}><SAIcon name={myTeam.icon} size={13} color={myTeam.color} />{myTeam.name}</div>}
@@ -296,7 +300,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
         ) : "";
         return (
           <div style={{ position: "fixed", inset: 0, background: bg, zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem 1.4rem", overflowY: "auto", textAlign: "center", gap: "0.5rem" }}>
-            <div className={win ? "sa-anim-pop" : "sa-anim-float"}><SAIcon name={win ? "sparkle" : "hourglass"} size={54} color={fg} /></div>
+            {boss ? <div className={win ? "sa-anim-pop" : "sa-anim-float"}><SAIcon name={win ? "sparkle" : "hourglass"} size={54} color={fg} /></div>
+              : <div className="sa-anim-pop" style={{ background: "#fff5df", borderRadius: "50%", padding: 14, flexShrink: 0 }}><SABlob players={room?.players} name={name} mood={win ? "celebrating" : answered ? "disappointed" : "confused"} size={112} /></div>}
             <h1 className="sa-anim-pop" style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontStyle: "italic", fontSize: "3rem", color: fg, lineHeight: 1, margin: "0.4rem 0 0.2rem" }}>{headline}</h1>
             <p style={{ color: fg, opacity: 0.85, fontSize: "1.05rem", fontWeight: 600, marginBottom: "1.4rem" }}>{sub}</p>
             {q && (
