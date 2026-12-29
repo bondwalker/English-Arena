@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
-import { SAIcon, SAStreakMeter, SAConfetti } from "./ui.jsx";
+import { SAIcon, SABlob, SAStreakMeter, SAConfetti } from "./ui.jsx";
 import { SoloIntro, SoloBattle, SoloBossEnd, newBattle, battleResults, battleStreak } from "./SoloBoss.jsx";
 import { StudyNext, adviceText } from "./Study.jsx";
-import { goblinHead } from "../lib/bossArt.js";
+import { ChooseAvatar } from "./Boss.jsx";
+import { goblinHead, pickAvatar, preloadBlob } from "../lib/bossArt.js";
 import { studyAdvice } from "../lib/skills.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { QUESTION_BANK } from "../data/questions.js";
 import { checkAnswer, reviewPrompt, reviewAnswer, rearrangeAnswer, storyInOrder, correctedSentence, typesForMode, stressBreakdown, ordinal, shuffle, themeFor, hasQuestionsFor } from "../lib/utils.js";
-import { readFaves, writeFaves, readSoloBest, writeSoloBest } from "../lib/storage.js";
+import { readFaves, writeFaves, readSoloBest, writeSoloBest, readAvatar, writeAvatar } from "../lib/storage.js";
 
 export default function SoloView({ onBack }) {
   const [phase, setPhase]           = useState("setup");
@@ -20,6 +21,11 @@ export default function SoloView({ onBack }) {
   const [results, setResults]       = useState([]);
   const [streak, setStreak]         = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  // One avatar, remembered on this device: a blob in the Quiz, its fantasy partner in Boss Battle
+  const [avatar, setAvatar]         = useState(() => { const a = readAvatar() || pickAvatar({}, String(Math.random())); writeAvatar(a); return a; });
+  const [choosing, setChoosing]     = useState(false);
+  const me = { You: { avatar } };
+  useEffect(() => preloadBlob(avatar), [avatar]);
   const [playBoss, setPlayBoss]     = useState(false);  // Quiz or Boss Battle
   const [battle, setBattle]         = useState(null);   // the Boss Battle being played, or null for a quiz
   const [faves, setFaves]           = useState(() => readFaves());
@@ -116,7 +122,7 @@ export default function SoloView({ onBack }) {
     writeFaves(next);
   };
 
-  const restart = () => { setPhase("setup"); setBattle(null); setQuestions([]); setQIndex(0); setResults([]); setStreak(0); setBestStreak(0); };
+  const restart = () => { setPhase("setup"); setAvatar(a => readAvatar() || a); setBattle(null); setQuestions([]); setQIndex(0); setResults([]); setStreak(0); setBestStreak(0); };
 
   const noStressBattle = new Set(["verb_tenses","present_perfect"]);
   const cleanLabel = (l) => l.replace(/^[^\w]+\s*/, "");
@@ -240,6 +246,15 @@ export default function SoloView({ onBack }) {
             </button>
           ))}
         </div>
+        {!playBoss && (
+          <div style={{marginBottom:"1.2rem",display:"flex",flexDirection:"column",alignItems:"center",gap:"0.8rem"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"0.9rem"}}>
+              <SABlob players={me} name="You" mood="excited" size={72} />
+              <button className="btn btn-ghost btn-sm" aria-expanded={choosing} onClick={() => setChoosing(v => !v)}>{choosing ? "Done" : "Change my avatar"}</button>
+            </div>
+            {choosing && <ChooseAvatar room={{ players: me }} name="You" onPick={a => { writeAvatar(a); setAvatar(a); }} />}
+          </div>
+        )}
         <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>{playBoss ? "Fight the goblin →" : "Start Practising →"}</button>
         </div>
         </div>
@@ -323,7 +338,7 @@ export default function SoloView({ onBack }) {
     return (
       <div style={{minHeight:"100vh",maxWidth:520,margin:"0 auto",padding:"1.5rem"}}>
         <div className="card sa-anim-pop" style={{textAlign:"center",marginBottom:"1.2rem",border:"1.5px solid var(--line)",boxShadow:`4px 4px 0 ${gradeColor}`}}>
-          <SAIcon name="trophy" size={32} color={gradeColor} />
+          <SABlob players={me} name="You" mood={pct>=70?"celebrating":pct>=50?"excited":"default"} size={120} />
           <div style={{fontFamily:"'Fraunces',serif",fontSize:"3rem",fontWeight:900,fontStyle:"italic",color:gradeColor,lineHeight:1,margin:"0.3rem 0"}}>{pct}%</div>
           <div style={{fontFamily:"'Fraunces',serif",fontWeight:700,fontStyle:"italic",fontSize:"1.1rem",marginBottom:"0.2rem",color:"var(--ink)"}}>{gradeLabel}</div>
           <div style={{color:"var(--muted)",fontSize:"0.85rem"}}>{correct} / {total} correct · {QUESTION_BANK[selectedTopic]?.label}</div>
@@ -394,7 +409,7 @@ export default function SoloView({ onBack }) {
   if (!q) return null;
   const isCorrect = phase === "reveal" && checkAnswer(myAnswer, q);
   const pendingStreak = isCorrect ? streak + 1 : 0;
-  const fakeRoom = { qIndex, questions, phase: phase === "question" ? "question" : "reveal" };
+  const fakeRoom = { alone: true, qIndex, questions, phase: phase === "question" ? "question" : "reveal" };
 
   return (
     <div style={{minHeight:"100vh",maxWidth:860,margin:"0 auto",padding:"1.2rem 1.4rem",display:"flex",flexDirection:"column"}}>
@@ -404,6 +419,7 @@ export default function SoloView({ onBack }) {
           <div style={{height:"100%",borderRadius:3,background:"var(--aqua)",width:`${(qIndex/questions.length)*100}%`,transition:"width 0.4s"}}/>
         </div>
         <span style={{fontFamily:"'JetBrains Mono',monospace",fontSize:"0.72rem",color:"var(--muted)"}}>{qIndex+1}/{questions.length}</span>
+        {phase === "question" && <SABlob players={me} name="You" mood="thinking" size={52} />}
       </div>
 
       <div style={{flex:1,display:"flex",flexDirection:"column",justifyContent:"flex-start",paddingTop:"1.4rem",paddingBottom:"1.5rem"}}>
@@ -411,9 +427,7 @@ export default function SoloView({ onBack }) {
         <div style={{position:"relative",overflow:"hidden"}}>
           <SAConfetti active={isCorrect} count={35} />
           <div className="sa-anim-pop" style={{padding:"1.8rem 1.5rem",marginBottom:"1.1rem",borderRadius:18,background:isCorrect?"rgba(122,220,90,0.12)":"rgba(255,92,66,0.12)",border:`2.5px solid ${isCorrect?"var(--leaf)":"var(--tomato)"}`,display:"flex",flexDirection:"column",alignItems:"center",gap:"0.9rem"}}>
-            <div style={{width:64,height:64,borderRadius:"50%",background:isCorrect?"rgba(122,220,90,0.2)":"rgba(255,92,66,0.2)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <SAIcon name={isCorrect?"bolt":"skip"} size={34} color={isCorrect?"var(--leaf)":"var(--tomato)"} />
-            </div>
+            <SABlob players={me} name="You" mood={isCorrect?"celebrating":"disappointed"} size={104} />
             <div style={{fontFamily:"'Fraunces',serif",fontWeight:900,fontStyle:"italic",fontSize:"clamp(1.9rem,7vw,2.6rem)",lineHeight:1,color:isCorrect?"var(--leaf)":"var(--tomato)"}}>{isCorrect?"Correct!":"Not quite."}</div>
             {pendingStreak >= 2 && <SAStreakMeter count={pendingStreak} size="sm" />}
             {!isCorrect && q.type==="error_spotter" && <div style={{fontSize:"1.2rem",color:"var(--ink)",lineHeight:1.5,textAlign:"center"}}>✓ <strong style={{color:"var(--leaf)"}}>{correctedSentence(q)}</strong></div>}

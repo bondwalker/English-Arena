@@ -400,7 +400,7 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
         </div>
       )}
 
-      {answered && q.type !== "song_words" && <p style={{ textAlign: "center", color: "var(--muted)", marginTop: "1rem", fontSize: "0.82rem", fontFamily: "'JetBrains Mono',monospace" }}>Submitted — waiting for others…</p>}
+      {answered && !room?.alone && q.type !== "song_words" && <p style={{ textAlign: "center", color: "var(--muted)", marginTop: "1rem", fontSize: "0.82rem", fontFamily: "'JetBrains Mono',monospace" }}>Submitted — waiting for others…</p>}
       </div>
     </div>
   );
