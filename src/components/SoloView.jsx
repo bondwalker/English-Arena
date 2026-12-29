@@ -203,7 +203,7 @@ export default function SoloView({ onBack }) {
         <div>
         {!stressMode && <>
         <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>Question type</div>
-        <div className="flex wrap gap-1 mb-3">
+        <div className="flex wrap gap-1" style={{marginBottom:"1.2rem"}}>
           {[["mixed","Mixed","var(--sun)"],["multiple_choice","Multiple Choice","var(--tomato)"],["true_false","True / False","var(--leaf)"],["error_spotter","Find the Mistake","var(--cobalt)"],["rearrange","Word Order","var(--plum)"],["story_builder","Story Builder","var(--aqua)"],["word_match","Word Match","var(--sun)"],["odd_one_out","Odd One Out","var(--tomato)"],["hangman","Hangman","var(--cobalt)"]].map(([v,l,acc]) => (
             (() => {
               // fade out question types the chosen topic has no questions for
@@ -232,7 +232,7 @@ export default function SoloView({ onBack }) {
         })()}
         {!selectedTopic && !stressMode && <div style={{marginBottom:"1rem"}}/>}
         <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>How do you want to play?</div>
-        <div className="flex gap-1 mb-3">
+        <div className="flex gap-1" style={{marginBottom:"1.2rem"}}>
           {[[false,"Quiz","Answer and learn"],[true,"Boss Battle","Bet and beat the goblin"]].map(([v,l,d]) => (
             <button key={l} aria-pressed={playBoss===v} onClick={() => setPlayBoss(v)} style={{flex:1,padding:"0.75rem 0.6rem",borderRadius:12,cursor:"pointer",textAlign:"center",border:`2px solid ${playBoss===v?"#ff3d8f":"var(--line)"}`,background:playBoss===v?"rgba(255,61,143,0.16)":"var(--paper)",color:"var(--ink)"}}>
               <span style={{display:"block",fontFamily:"'Fraunces',serif",fontWeight:800,fontSize:"1.05rem"}}>{v && <img src={goblinHead("idle")} alt="" style={{height:30,verticalAlign:"-8px",marginRight:6}}/>}{l}</span>
