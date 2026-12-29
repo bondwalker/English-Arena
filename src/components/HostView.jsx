@@ -165,8 +165,8 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: pCount ? "0.9rem" : 0 }}>
           {Object.keys(players).map(n => (
-            <div key={n} style={{ opacity: answeredNames.has(n) ? 1 : 0.32, transition: "opacity 0.2s" }} className={answeredNames.has(n) ? "sa-anim-pop" : ""}>
-              <SABlob name={n} size={26} color={mode === "teams" ? (teams.find(t => t.id === players[n]?.team)?.color) : undefined} />
+            <div key={n} style={{ opacity: answeredNames.has(n) ? 1 : 0.4, transition: "opacity 0.2s" }} className={answeredNames.has(n) ? "sa-anim-pop" : ""}>
+              <SABlob players={players} name={n} mood={answeredNames.has(n) ? "excited" : "thinking"} size={40} color={mode === "teams" ? (teams.find(t => t.id === players[n]?.team)?.color) : undefined} />
             </div>
           ))}
         </div>
@@ -563,7 +563,7 @@ export default function HostView({ onBack }) {
       if (!q) return prev;
       const boss = isBoss(prev) ? newBoss(Object.keys(prev.players || {}).length, qs.length - warmupCount) : null;
       const phase = boss ? "intro" : "question";
-      return { ...prev, ...(boss ? { players: uniqueAvatars(prev.players) } : {}), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
+      return { ...prev, players: uniqueAvatars(prev.players), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
     });
   };
 
@@ -836,7 +836,7 @@ export default function HostView({ onBack }) {
                 <div style={{ background: "var(--paper)", border: "1.5px solid var(--line)", borderRadius: 14, padding: "0.8rem 1rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700 }}>Players · {players.length}</span>
-                    {players.map(([n, p]) => <SABlob key={n} name={n} size={26} color={room.mode === "teams" ? TEAMS.find(t => t.id === p.team)?.color : undefined} />)}
+                    {players.map(([n, p]) => <SABlob key={n} players={room.players} name={n} size={44} color={room.mode === "teams" ? TEAMS.find(t => t.id === p.team)?.color : undefined} />)}
                     {players.length === 0 && <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>waiting for students…</span>}
                   </div>
                 </div>

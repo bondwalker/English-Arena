@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import bossCss from "../styles/bossCss.js";
-import { AVATARS, goblinImg, goblinHead, avatarImg, avatarOf, preloadGoblin, CROWN } from "../lib/bossArt.js";
+import { AVATARS, goblinImg, goblinHead, avatarImg, blobImg, blobName, avatarOf, preloadGoblin, CROWN } from "../lib/bossArt.js";
 import { play, soundOn, setSound } from "../lib/bossSound.js";
-import { BETS, cardsLeft, betFor, hitFor, bossTable, goblinLine } from "../lib/boss.js";
+import { isBoss, BETS, cardsLeft, betFor, hitFor, bossTable, goblinLine } from "../lib/boss.js";
 import { reviewPrompt, reviewAnswer } from "../lib/utils.js";
 import { StudyNext, Mistakes, adviceFor, wrongQuestions } from "./Study.jsx";
 import { Confetti } from "./ui.jsx";
@@ -295,6 +295,7 @@ export function MyAvatar({ room, name }) {
 // ─── Phone: choose your avatar, before the battle starts ─────────────────────
 const niceName = (a) => a.replace("-", " ").replace("person", "").trim();
 export function ChooseAvatar({ room, name, onPick }) {
+  const blobs = !isBoss(room); // Solo and Teams use the blobs
   const mine = avatarOf(room.players, name);
   const taken = new Set(Object.entries(room.players || {}).filter(([n]) => n !== name).map(([, p]) => p?.avatar));
   const full = AVATARS.every(a => a === mine || taken.has(a)); // more than 20 students: sharing is fine
@@ -303,7 +304,7 @@ export function ChooseAvatar({ room, name, onPick }) {
       <p><b>Choose your avatar</b></p>
       <div>{AVATARS.map(a => {
         const gone = taken.has(a) && !full && a !== mine;
-        return <button key={a} disabled={gone} aria-pressed={a === mine} aria-label={`${niceName(a)}${gone ? ", taken" : ""}`} onClick={() => onPick(a)}><Pic src={avatarImg(a, a === mine ? "happy" : "idle")} /></button>;
+        return <button key={a} disabled={gone} aria-pressed={a === mine} aria-label={`${niceName(blobs ? blobName(a) : a)}${gone ? ", taken" : ""}`} onClick={() => onPick(a)}><Pic src={blobs ? blobImg(a, a === mine ? "celebrating" : "default") : avatarImg(a, a === mine ? "happy" : "idle")} /></button>;
       })}</div>
       {taken.size > 0 && <p className="small">Faded avatars belong to other students.</p>}
     </div>

@@ -71,7 +71,7 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
               // placeholder so the layout stays put while this place is still hidden
               return (
                 <div key={idx} style={{ flex: rank === 1 ? 1.2 : 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem", opacity: 0.5 }}>
-                  <div style={{ width: rank === 1 ? 40 : 30, height: rank === 1 ? 40 : 30 }} />
+                  <div style={{ height: rank === 1 ? 120 : 88 }} />
                   <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: rank === 1 ? "1.5rem" : "1.2rem", color: "var(--muted)" }}>?</div>
                   <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: rank === 1 ? "1.6rem" : "1.3rem", color: "var(--line)" }}>—</div>
                   <div style={{ width: "100%", height: heightByRank[rank] || 110, borderRadius: "14px 14px 0 0", background: "var(--line)", opacity: 0.4, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -82,7 +82,7 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
             }
             return (
               <div key={idx} className="sa-anim-pop" style={{ flex: rank === 1 ? 1.2 : 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem" }}>
-                <SAIcon name={rank === 1 ? "trophy" : "medal"} size={rank === 1 ? 40 : 30} color={RANK[rank - 1] || "var(--muted)"} />
+                <SABlob players={room?.players} name={name} mood={rank === 1 ? "celebrating" : "excited"} size={rank === 1 ? 120 : 88} color={team?.color} />
                 <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: rank === 1 ? "1.5rem" : "1.2rem" }}>{name}</div>
                 <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: rank === 1 ? "1.6rem" : "1.3rem", color: rank === 1 ? "var(--sun)" : (RANK[rank - 1] || "var(--muted)") }}>{(p.score || 0).toLocaleString()}</div>
                 <div style={{ width: "100%", height: heightByRank[rank] || 110, borderRadius: "14px 14px 0 0", background: rank === 1 ? "var(--sun)" : team ? team.color : (RANK[rank - 1] || "var(--line)"), display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 3px rgba(253,243,221,0.25)", animation: "podiumDrop 0.6s cubic-bezier(0.175,0.885,0.32,1.275) both" }}>
@@ -159,7 +159,7 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
               <span style={{ width: 40, display: "flex", justifyContent: "center", flexShrink: 0 }}>
                 {rank <= 3 ? <SAIcon name={first ? "trophy" : "medal"} size={first ? 26 : 22} color={first ? "var(--on-light)" : RANK[rank - 1]} /> : <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, color: "var(--muted)" }}>#{rank}</span>}
               </span>
-              <SABlob name={name} size={30} color={team?.color} />
+              <SABlob players={room?.players} name={name} mood={first ? "celebrating" : "default"} size={48} color={team?.color} />
               <span style={{ flex: 1, fontFamily: "'Fraunces',serif", fontWeight: first ? 800 : 600, fontSize: "1.2rem", color: first ? "var(--on-light)" : "var(--ink)" }}>{name}</span>
               {mult > 1 && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, border: `1.5px solid ${first ? "rgba(15,18,38,0.4)" : "var(--sun)"}`, borderRadius: 999, padding: "0.25rem 0.6rem 0.25rem 0.45rem" }}><span style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--tomato)" }} /><span style={{ color: first ? "var(--on-light)" : "var(--sun)", fontWeight: 800, fontSize: "0.85rem" }}>×{mult}</span></span>}
               <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.4rem", color: first ? "var(--on-light)" : "var(--ink)" }}>{(p.score || 0).toLocaleString()}</span>
@@ -176,7 +176,8 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
   const sorted = Object.entries(room?.players||{}).sort((a,b) => (b[1].score||0) - (a[1].score||0));
   const myPos = sorted.findIndex(([n]) => n === name);
   const teamScores = getTeamScores(room || {});
-  const mode = room?.mode;
+  const teamOf = (n) => room?.mode === "teams" ? TEAMS.find(t => t.id === room.players?.[n]?.team) : null;
+  const myTeam = teamOf(name);
   const isEnd = room?.phase === "end";
 
   const buildSummary = (questions, topic) => {
@@ -233,7 +234,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
     const top3 = myRank <= 3;
     return (
       <div style={{ textAlign: "center", paddingTop: "1.5rem" }}>
-        <div className="sa-anim-pop" style={{ marginBottom: "0.4rem" }}><SAIcon name="trophy" size={54} color="var(--sun)" /></div>
+        <div className="sa-anim-pop" style={{ marginBottom: "0.4rem" }}><SABlob players={room?.players} name={name} mood={won ? "celebrating" : "excited"} size={130} color={myTeam?.color} /></div>
         <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.2em", color: "var(--muted)", marginBottom: "0.4rem" }}>FINAL RESULT</div>
         <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.6rem", lineHeight: 1, marginBottom: "0.9rem" }}>You <span style={{ color: "var(--tomato)", fontStyle: "italic" }}>{won ? (isTie ? "tied!" : "won!") : top3 ? "placed!" : "played!"}</span></h1>
         <span style={{ display: "inline-block", border: "1.5px solid var(--line)", borderRadius: 999, padding: "0.45rem 1.2rem", marginBottom: "2rem" }}><span style={{ color: "var(--sun)", fontWeight: 800 }}>{isTie ? "Joint " : ""}#{myRank}</span> <span style={{ color: "var(--muted)" }}>of {total}</span></span>
@@ -271,7 +272,8 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
               <span style={{ width: 30, display: "flex", justifyContent: "center", flexShrink: 0 }}>
                 {rank <= 3 ? <SAIcon name={rank === 1 ? "trophy" : "medal"} size={rank === 1 ? 22 : 18} color={isMe ? "var(--on-light)" : RANK_COLORS[rank - 1]} /> : <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: "0.85rem", color: isMe ? "var(--on-light)" : "var(--muted)" }}>#{rank}</span>}
               </span>
-              <span style={{ flex: 1, fontFamily: "'Fraunces',serif", fontWeight: isMe ? 800 : 600, fontSize: "1.05rem", color: isMe ? "var(--on-light)" : "var(--ink)" }}>{n}{isMe && <span style={{ color: "var(--tomato)", fontWeight: 800, marginLeft: "0.4rem", fontSize: "0.8rem" }}>· YOU</span>}</span>
+              <SABlob players={room?.players} name={n} mood={rank === 1 ? "celebrating" : "default"} size={40} color={teamOf(n)?.color} />
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontFamily: "'Fraunces',serif", fontWeight: isMe ? 800 : 600, fontSize: "1.05rem", color: isMe ? "var(--on-light)" : "var(--ink)" }}>{n}{isMe && <span style={{ color: "var(--tomato)", fontWeight: 800, marginLeft: "0.4rem", fontSize: "0.8rem" }}>· YOU</span>}</span>
               <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.15rem", color: isMe ? "var(--on-light)" : "var(--ink)" }}>{(p.score || 0).toLocaleString()}</span>
             </div>
           );

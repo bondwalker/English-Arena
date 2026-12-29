@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { avatarOf, blobImg } from "../lib/bossArt.js";
 import QRCode from "qrcode";
 import { TEAMS } from "../lib/utils.js";
 
@@ -94,32 +95,11 @@ export function SALogo({ size = 30, mark = true, wordmark = true }) {
 }
 
 // ─── SABlob ───────────────────────────────────────────────────────────────────
-const SA_BLOB_PATHS = [
-  "M50 8 Q78 8 88 32 Q98 56 82 78 Q66 100 40 90 Q14 80 8 54 Q2 28 26 14 Q38 8 50 8 Z",
-  "M50 6 Q82 18 90 44 Q98 70 76 88 Q54 100 30 88 Q6 76 6 50 Q6 24 26 12 Q38 6 50 6 Z",
-  "M50 10 Q72 4 88 22 Q104 40 90 64 Q76 88 50 92 Q24 96 12 72 Q0 48 16 28 Q32 8 50 10 Z",
-  "M50 8 Q74 14 86 36 Q98 58 84 80 Q70 102 44 92 Q18 82 10 56 Q2 30 26 16 Q40 8 50 8 Z",
-];
-function saHash(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
-  return h;
-}
-export function SABlob({ name = "?", size = 32, color }) {
-  const palette = ["var(--tomato)","var(--cobalt)","var(--aqua)","var(--leaf)","var(--plum)","var(--sun)"];
-  const h = saHash(name || "x");
-  const swatch = color || palette[h % palette.length];
-  const pathIdx = (h >> 4) % SA_BLOB_PATHS.length;
-  const rotate = (h >> 8) % 360;
+// A player's blob avatar (Solo and Teams). In Teams it sits on a circle in the team's colour.
+export function SABlob({ players, name, size = 32, color, mood = "default", style }) {
+  const pic = <img src={blobImg(avatarOf(players, name), mood)} alt="" draggable={false} style={{ display: "block", width: color ? "84%" : "100%", height: color ? "84%" : "100%", objectFit: "contain" }} />;
   return (
-    <div style={{width:size,height:size,position:"relative",display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-      <svg viewBox="0 0 100 100" width={size} height={size} style={{position:"absolute",inset:0,transform:`rotate(${rotate}deg)`}}>
-        <path d={SA_BLOB_PATHS[pathIdx]} fill={swatch} />
-      </svg>
-      <span style={{position:"relative",color:"var(--on-dark)",fontWeight:800,fontFamily:"'Fraunces',serif",fontSize:size*0.42}}>
-        {(name || "?").charAt(0).toUpperCase()}
-      </span>
-    </div>
+    <span title={name} style={{ width: size, height: size, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, borderRadius: "50%", ...(color ? { background: `color-mix(in srgb, ${color} 30%, #fff5df)`, boxShadow: `inset 0 0 0 ${size > 60 ? 5 : 3}px ${color}` } : {}), ...style }}>{pic}</span>
   );
 }
 
