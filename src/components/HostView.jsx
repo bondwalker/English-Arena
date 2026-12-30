@@ -617,7 +617,7 @@ export default function HostView({ onBack }) {
       if (nextIdx >= prev.questions.length) return { ...prev, players, stats, phase: "end", answers: {}, firstCorrect: null };
       const nextQ = prev.questions[nextIdx];
       if (isWarmupQ) {
-        if (nextIdx < prev.warmupCount) return { ...prev, players, phase: "question", timeLeft: 15, qIndex: nextIdx, currentQ: nextQ, answers: {}, paused: false, firstCorrect: null };
+        if (nextIdx < prev.warmupCount) return { ...prev, players, phase: "question", timeLeft: nextQ.time || 15, qIndex: nextIdx, currentQ: nextQ, answers: {}, paused: false, firstCorrect: null };
         return { ...prev, players, phase: "warmup_done", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect: null };
       }
       return { ...prev, players, stats, phase: "leaderboard", qIndex: nextIdx, currentQ: nextQ, answers: {}, firstCorrect };
