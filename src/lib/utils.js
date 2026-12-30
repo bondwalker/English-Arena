@@ -10,6 +10,12 @@ export const OPT_ICONS = ["A", "B", "C", "D"];
 // ── Per-topic visual theme: an accent (one of the 6 palette tokens) + an emoji.
 // One table drives topic cards, the projector question/reveal accents, and badges.
 export const TOPIC_THEME = {
+  // Academic Foundations: first, because themeFor() takes the first label that fits
+  academic_topic_sentences: { accent: "var(--sun)",    emoji: "🗝️", label: "Academic Topic Sentences" },
+  academic_reports:         { accent: "var(--cobalt)", emoji: "📊", label: "Academic Reports" },
+  academic_paraphrasing:    { accent: "var(--plum)",   emoji: "🔁", label: "Academic Paraphrasing" },
+  academic_paragraphs:      { accent: "var(--sun)",    emoji: "🧱", label: "Academic Paragraphs" },
+  academic_citations:       { accent: "var(--cobalt)", emoji: "🔖", label: "In-text Citations" },
   travel_holidays:       { accent: "var(--cobalt)", emoji: "✈️", label: "Travel & Holidays" },
   cities_travel:         { accent: "var(--cobalt)", emoji: "🏙️", label: "Cities & Travel" },
   technology_gadgets:    { accent: "var(--cobalt)", emoji: "📱", label: "Technology & Gadgets" },
@@ -133,7 +139,7 @@ export const reviewPrompt = (q) =>
   q.type === "stress_battle" ? q.word
     : q.type === "song_words" ? "Song: tap the words you hear"
     : q.type === "hangman" ? (q.hint || "Guess the word")
-      : `${q.question}${q.sentence ? " " + q.sentence : ""}`;
+      : `${q.question}${q.passage ? " " + q.passage : ""}${q.sentence ? " " + q.sentence : ""}`;
 
 // "Find the mistake" answer screen: which words to highlight.
 //  - sentence: the sentence shown big (corrected for error_spotter, the wrong one for spot_sentence)
@@ -163,6 +169,10 @@ export function mistakeHighlight(q) {
       else { gaps.push(i); j++; } // a word the wrong sentence is missing, just before a[i]
     }
     const marks = a.map((_, i) => i).filter(i => !inA.has(i));
+    // only the punctuation is different, e.g. (Lee, 2025) and (Lee 2025)
+    if (!marks.length && !gaps.length && a.length === b.length) a.forEach((w, i) => w !== b[i] && marks.push(i));
+    // the whole sentence was rewritten (Academic Foundations), so underlining it would not help
+    if (String(q.skill).startsWith("ac") && marks.length > a.length / 2) return { sentence: q.answer, marks: [], words: [] };
     // a missing word has nothing to underline, so mark the words either side of the gap
     if (!marks.length) gaps.forEach(i => [i - 1, i].forEach(k => k >= 0 && k < a.length && !marks.includes(k) && marks.push(k)));
     const words = [...a.filter((_, i) => !inA.has(i)), ...b.filter((_, j) => !inB.has(j))].map(cleanWord).filter(Boolean);
@@ -254,6 +264,8 @@ export function checkAnswer(given, q) {
   }
   if (q.type === "error_spotter") return n(given) === n(q.errorWord);
   if (q.type === "hangman") return n(given) === n(q.word);
+  // Choosing from a list: compare exactly, so (Lee, 2025) is not the same as (Lee 2025)
+  if (Array.isArray(q.options) && q.options.includes(given) && q.options.includes(q.answer)) return given === q.answer;
   return n(given) === n(q.answer);
 }
 
@@ -270,6 +282,7 @@ export function spotOptions(q) {
 
 export function getTimeLimit(q) {
   if (!q) return 25;
+  if (q.time) return q.time; // Academic Foundations: based on how much there is to read
   if (q.type === "stress_battle") return 15;
   if (q.type === "song_words") return 600; // not used: songs have no countdown, the teacher reveals at the end
   if (q.type === "hangman") return 45;

@@ -35,6 +35,18 @@ export const SKILLS = {
   confused: { name: "Words that are easy to confuse", tip: "Write the two words together, with one example for each.", eg: "It’s raining. The dog ate its food." },
   reported: { name: "Reported speech", tip: "The verb often moves one step into the past.", eg: "“I will come.” → She said she would come." },
   verbs: { name: "Verb forms and tenses", tip: "Look at the time words first. Then choose the verb form.", eg: "Yesterday I went. Every day I go." },
+  acTopic: { name: "Academic topic sentences", tip: "Name the topic and make one clear point about it. Don’t use a single fact or a very general claim.", eg: "Weak privacy rules create two risks for students." },
+  acParts: { name: "The parts of a report", tip: "Learn the job of each section. A conclusion never has new information.", eg: "Purpose → scope → method → findings → recommendations" },
+  acRecs: { name: "Recommendations", tip: "Say who should do what, and when. Link each one to a finding.", eg: "The library should run AI workshops before Term 2." },
+  acStyle: { name: "Formal report style", tip: "Avoid contractions, “I think” and claims that are too strong.", eg: "The results suggest that training is effective." },
+  acPatch: { name: "Paraphrasing without patchwriting", tip: "Change the structure, not only the words. Then add the citation.", eg: "Read → cover → write → check → cite" },
+  acMeaning: { name: "Keeping the author’s meaning", tip: "Keep careful words such as may, some and suggests. Don’t add new ideas.", eg: "“may help some staff” → “could benefit certain employees”" },
+  acOrder: { name: "Paragraph structure", tip: "Look for reference words (this, such, these). They point back to an earlier sentence.", eg: "Topic sentence → evidence → example → conclusion" },
+  acLink: { name: "Linking ideas", tip: "Use although + subject + verb, and despite + noun. Use a full stop or a semicolon before however.", eg: "Despite its cost, the tool is popular." },
+  acUnity: { name: "One main idea in each paragraph", tip: "Check that every sentence supports the topic sentence. Explain what the evidence means.", eg: "This suggests that access is the main barrier." },
+  acFormat: { name: "Harvard AGPS citation format", tip: "No comma between name and year. Use “and”, not “&”. Use et al. for three or more authors.", eg: "(Lee 2023, p. 12), (Patel and Rossi 2023)" },
+  acIntegrate: { name: "Adding citations to a sentence", tip: "Use “According to” or a reporting verb, but not both. The full stop goes after the bracket.", eg: "Lee (2023) argues that … / … (Lee 2023)." },
+  acQuote: { name: "Quotations", tip: "Use single quotation marks and a page number. Quote only when the exact words matter.", eg: "Lee (2023, p. 8) calls it ‘a turning point’." },
   vocab: { name: "Vocabulary", tip: "Write the new words in a notebook, with one sentence for each word.", eg: "reliable: My car is old, but it is reliable." },
 };
 

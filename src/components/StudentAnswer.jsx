@@ -79,6 +79,8 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
   return (
     <div style={{ display: "flex", flexDirection: "column", ...(answered ? {} : { flex: 1, minHeight: 0 }) }}>
       <h2 style={{ fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "clamp(1.6rem,5vw,2.2rem)", lineHeight: 1.25, marginBottom: "1.2rem", color: "var(--ink)" }}>{q.type === "hangman" ? q.hint : q.question}</h2>
+      {q.passage && <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "clamp(1.1rem,4vw,1.3rem)", lineHeight: 1.5, color: "var(--ink)", background: "var(--paper)", borderLeft: "4px solid var(--cobalt)", borderRadius: 10, padding: "0.8rem 1rem", marginBottom: "1.2rem" }}>{q.passage}</p>}
+      {q.note && <p style={{ fontSize: "0.85rem", color: "var(--muted)", margin: "-0.6rem 0 1rem" }}>{q.note}</p>}
 
       {betPanel}
       {/* Boss Battle: the answers wait until a bet is made */}

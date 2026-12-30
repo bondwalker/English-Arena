@@ -88,7 +88,7 @@ function HostReveal({ q, answers, players, onNext, nextLabel, onReplay, warmup, 
           </div>
         ) : (
           <>
-            {q.type !== "story_builder" && q.type !== "song_words" && <h1 className="sa-anim-pop" style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontStyle: "italic", fontSize: "clamp(2.2rem,5.5vw,4.5rem)", color: "var(--on-light)", lineHeight: 1.05, letterSpacing: "-0.01em" }}>"{hl.marks.length ? <MarkedSentence text={hl.sentence} marks={hl.marks} /> : ansText}"</h1>}
+            {q.type !== "story_builder" && q.type !== "song_words" && <h1 className="sa-anim-pop" style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontStyle: "italic", fontSize: String(ansText).length > 60 ? "clamp(1.6rem,3.2vw,2.7rem)" : "clamp(2.2rem,5.5vw,4.5rem)", color: "var(--on-light)", lineHeight: String(ansText).length > 60 ? 1.2 : 1.05, letterSpacing: "-0.01em" }}>"{hl.marks.length ? <MarkedSentence text={hl.sentence} marks={hl.marks} /> : ansText}"</h1>}
             {q.type === "song_words" && (
               // just the correct words, section by section
               <div className="sa-anim-pop" style={{ maxWidth: 1000, margin: "0 auto", width: "100%", maxHeight: "62vh", overflowY: "auto", textAlign: "left", display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -223,6 +223,8 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
       )}
 
       <h2 className="sa-anim-slide" style={{ fontSize: "clamp(1.6rem,3.2vw,2.8rem)", lineHeight: 1.15, marginBottom: "1.6rem", fontFamily: "'Fraunces',serif", fontWeight: 900, letterSpacing: "-0.01em" }}>{q.type === "hangman" ? q.hint : q.question}</h2>
+      {q.passage && <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "clamp(1.15rem,1.8vw,1.5rem)", lineHeight: 1.5, color: "var(--ink)", background: "var(--paper)", borderLeft: "4px solid var(--cobalt)", borderRadius: 10, padding: "0.8rem 1rem", marginBottom: "1.2rem" }}>{q.passage}</p>}
+      {q.note && <p style={{ fontSize: "0.85rem", color: "var(--muted)", margin: "-0.6rem 0 1rem" }}>{q.note}</p>}
 
       {q.type === "rearrange" && (
         <div style={{ maxWidth: 620, margin: "0 auto" }}>
@@ -563,7 +565,7 @@ export default function HostView({ onBack }) {
       if (!q) return prev;
       const boss = isBoss(prev) ? newBoss(Object.keys(prev.players || {}).length, qs.length - warmupCount) : null;
       const phase = boss ? "intro" : "question";
-      return { ...prev, players: uniqueAvatars(prev.players), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
+      return { ...prev, players: uniqueAvatars(prev.players), phase, qIndex: 0, currentQ: q, timeLeft: q._warmup && !q.time ? 15 : getTimeLimit(q), answers: {}, boss, questions: qs, warmupCount, paused: false };
     });
   };
 
@@ -728,7 +730,9 @@ export default function HostView({ onBack }) {
         const WRITING_KEYS = new Set(["emails", "reports", "paragraphs", "paraphrasing", "topic_sentences"]);
         const writingEntries = topicEntries.filter(([k]) => WRITING_KEYS.has(k));
         const songEntries = topicEntries.filter(([, t]) => t.song);
-        const themeEntries = topicEntries.filter(([k, t]) => !GRAMMAR_KEYS.has(k) && !WRITING_KEYS.has(k) && !t.song);
+        // Academic Foundations keeps the order of the question bank, not A–Z
+        const academicEntries = Object.entries(QUESTION_BANK).filter(([, t]) => t.academic);
+        const themeEntries = topicEntries.filter(([k, t]) => !GRAMMAR_KEYS.has(k) && !WRITING_KEYS.has(k) && !t.song && !t.academic);
         const pickTopic = (key) => {
           setSelectedTopic(key);
           // Stress Battle, or a question type this topic doesn't have, falls back to Mixed
@@ -738,7 +742,7 @@ export default function HostView({ onBack }) {
         // a song always plays every verse in order, so Rounds and Warm-up don't apply
         const songPicked = !!QUESTION_BANK[selectedTopic]?.song;
         const subLabel = (t) => <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.66rem", letterSpacing: "0.14em", color: "var(--muted)", margin: "0 0 0.5rem" }}>{t}</div>;
-        const topicBtn = ([key, { label }]) => {
+        const topicBtn = ([key, { label, short }]) => {
           const dis = noSB.has(key);
           const sel = selectedTopic === key;
           const th = themeFor(key);
@@ -746,7 +750,7 @@ export default function HostView({ onBack }) {
             <button key={key} disabled={dis} onClick={() => !dis && pickTopic(key)}
               style={{ display: "flex", alignItems: "center", gap: "0.7rem", padding: "0.85rem 1rem", borderRadius: 12, border: `2px solid ${sel ? th.accent : "var(--line)"}`, background: sel ? `color-mix(in srgb, var(--paper) 85%, ${th.accent})` : "var(--paper)", cursor: dis ? "not-allowed" : "pointer", textAlign: "left", opacity: dis ? 0.3 : 1, transition: "all 0.12s" }}>
               <span style={{ fontSize: "1.4rem", flexShrink: 0, lineHeight: 1 }}>{th.emoji}</span>
-              <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: "1rem", color: sel ? th.accent : "var(--ink)" }}>{cleanLabel(label)}</span>
+              <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: "1rem", color: sel ? th.accent : "var(--ink)" }}>{short || cleanLabel(label)}</span>
             </button>
           );
         };
@@ -806,6 +810,14 @@ export default function HostView({ onBack }) {
                         {subLabel("WRITING")}
                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
                           {writingEntries.map(topicBtn)}
+                        </div>
+                      </>
+                    )}
+                    {academicEntries.length > 0 && (
+                      <>
+                        {subLabel("ACADEMIC FOUNDATIONS")}
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
+                          {academicEntries.map(topicBtn)}
                         </div>
                       </>
                     )}
