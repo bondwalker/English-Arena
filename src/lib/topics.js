@@ -15,10 +15,10 @@ const sorted = [...all].sort((a, b) => cleanLabel(a[1].label).localeCompare(clea
 const other = ([k, t]) => !GRAMMAR.has(k) && !WRITING.has(k) && !t.song && !t.academic;
 
 export const TOPIC_SECTIONS = [
-  { id: "grammar", name: "Grammar", emoji: "📘", accent: "var(--cobalt)", topics: sorted.filter(([k]) => GRAMMAR.has(k)) },
+  { id: "grammar", name: "Grammar", emoji: "📘", accent: "var(--sun)", topics: sorted.filter(([k]) => GRAMMAR.has(k)) },
   { id: "everyday", name: "Everyday Topics", emoji: "☕", accent: "#ff9a3d", topics: sorted.filter(other) },
   { id: "writing", name: "Writing", emoji: "✍️", accent: "var(--plum)", topics: sorted.filter(([k]) => WRITING.has(k)) },
-  { id: "songs", name: "Songs", emoji: "🎵", accent: "var(--sun)", topics: sorted.filter(([, t]) => t.song) },
+  { id: "songs", name: "Songs", emoji: "🎵", accent: "var(--cobalt)", topics: sorted.filter(([, t]) => t.song) },
   // Academic Foundations is for advanced students. It keeps the order of the question bank, not A–Z
   { id: "academic", name: "Academic Foundations (adv)", emoji: "🏛️", accent: "#ff5fa8", topics: all.filter(([, t]) => t.academic) },
 ].filter(s => s.topics.length);
