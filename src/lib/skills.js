@@ -13,6 +13,7 @@ export const SKILLS = {
   pastcont: { name: "The past continuous", tip: "Use was or were + -ing for an action in progress in the past.", eg: "I was cooking when you called." },
   usedto: { name: "Used to (past habits)", tip: "Use “used to” + base verb for past habits. After “did”, write “use to”.", eg: "I used to smoke. Did you use to smoke?" },
   past: { name: "The simple past", tip: "Use the past form for finished actions. After did or didn’t, use the base verb.", eg: "I went out. I didn’t go home." },
+  irregular: { name: "Irregular verbs in the simple past", tip: "Learn verbs with the same pattern together, five at a time.", eg: "buy → bought, think → thought, bring → brought" },
   conditional: { name: "Conditionals (if sentences)", tip: "Don’t use “will” or “would” straight after “if”.", eg: "If it rains, we will stay home." },
   passive: { name: "The passive", tip: "Use the verb “be” + past participle.", eg: "The house was built in 1990." },
   modals: { name: "Modal verbs", tip: "After can, must, should, will and might, use the base verb.", eg: "You should see a doctor." },
@@ -25,6 +26,7 @@ export const SKILLS = {
   relative: { name: "Relative clauses (who, which, that)", tip: "Use who for people, which for things, and where for places.", eg: "The woman who lives next door is kind." },
   linking: { name: "Linking words", tip: "Check what comes next. Although + sentence, despite + noun or -ing.", eg: "Although it rained, we went out." },
   wordorder: { name: "Word order", tip: "Start with subject + verb + object. In questions, put the helping verb first.", eg: "She likes tea. Does she like tea?" },
+  questions: { name: "Asking questions", tip: "Use do, does or did + subject + base verb. With be, can and have, put that verb first.", eg: "Where do you live? Can you help me?" },
   grammar: { name: "Finding grammar mistakes", tip: "Read the sentence slowly. Check the verb first, then the small words.", eg: "He go to school. → He goes to school." },
   idioms: { name: "Idioms", tip: "Learn each idiom as one piece, with a sentence about your own life.", eg: "I’m on the fence about the new job." },
   stress: { name: "Word stress", tip: "Say the word aloud and make one part longer and louder.", eg: "PHO-to, pho-TO-gra-pher" },
@@ -35,6 +37,18 @@ export const SKILLS = {
   confused: { name: "Words that are easy to confuse", tip: "Write the two words together, with one example for each.", eg: "It’s raining. The dog ate its food." },
   reported: { name: "Reported speech", tip: "The verb often moves one step into the past.", eg: "“I will come.” → She said she would come." },
   verbs: { name: "Verb forms and tenses", tip: "Look at the time words first. Then choose the verb form.", eg: "Yesterday I went. Every day I go." },
+  acTopic: { name: "Academic topic sentences", tip: "Name the topic and make one clear point about it. Don’t use a single fact or a very general claim.", eg: "Weak privacy rules create two risks for students." },
+  acParts: { name: "The parts of a report", tip: "Learn the job of each section. A conclusion never has new information.", eg: "Purpose → scope → method → findings → recommendations" },
+  acRecs: { name: "Recommendations", tip: "Say who should do what, and when. Link each one to a finding.", eg: "The library should run AI workshops before Term 2." },
+  acStyle: { name: "Formal report style", tip: "Avoid contractions, “I think” and claims that are too strong.", eg: "The results suggest that training is effective." },
+  acPatch: { name: "Paraphrasing without patchwriting", tip: "Change the structure, not only the words. Then add the citation.", eg: "Read → cover → write → check → cite" },
+  acMeaning: { name: "Keeping the author’s meaning", tip: "Keep careful words such as may, some and suggests. Don’t add new ideas.", eg: "“may help some staff” → “could benefit certain employees”" },
+  acOrder: { name: "Paragraph structure", tip: "Look for reference words (this, such, these). They point back to an earlier sentence.", eg: "Topic sentence → evidence → example → conclusion" },
+  acLink: { name: "Linking ideas", tip: "Use although + subject + verb, and despite + noun. Use a full stop or a semicolon before however.", eg: "Despite its cost, the tool is popular." },
+  acUnity: { name: "One main idea in each paragraph", tip: "Check that every sentence supports the topic sentence. Explain what the evidence means.", eg: "This suggests that access is the main barrier." },
+  acFormat: { name: "Harvard AGPS citation format", tip: "No comma between name and year. Use “and”, not “&”. Use et al. for three or more authors.", eg: "(Lee 2023, p. 12), (Patel and Rossi 2023)" },
+  acIntegrate: { name: "Adding citations to a sentence", tip: "Use “According to” or a reporting verb, but not both. The full stop goes after the bracket.", eg: "Lee (2023) argues that … / … (Lee 2023)." },
+  acQuote: { name: "Quotations", tip: "Use single quotation marks and a page number. Quote only when the exact words matter.", eg: "Lee (2023, p. 8) calls it ‘a turning point’." },
   vocab: { name: "Vocabulary", tip: "Write the new words in a notebook, with one sentence for each word.", eg: "reliable: My car is old, but it is reliable." },
 };
 
@@ -141,7 +155,7 @@ export function skillOf(q, topic = "") {
 }
 
 // ─── One student's advice at the end of a game ───────────────────────────────
-const VERBS = ["agreement", "present", "perfect", "pastcont", "usedto", "past", "conditional", "passive", "modals", "verbpattern", "reported"];
+const VERBS = ["agreement", "present", "perfect", "pastcont", "usedto", "past", "irregular", "conditional", "passive", "modals", "verbpattern", "reported"];
 const GRAMMAR_TOPIC = /present|past|habits|paragraph|report|stress/i;
 
 const count = (list) => list.reduce((m, k) => (k ? { ...m, [k]: (m[k] || 0) + 1 } : m), {});
