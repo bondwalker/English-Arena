@@ -1,5 +1,6 @@
 // Question bank — do not edit manually
 import { GRAMMAR_BANK } from "./grammar.js";
+import { ACADEMIC_BANK } from "./academic.js";
 export const QUESTION_BANK = {
   "travel_holidays": { label: "Travel & Holidays", questions: [
     {type:"multiple_choice",question:"Which phrase is correct when booking a hotel?",options:["I'd like to reserve a room.","I'd like to reserving a room.","I'd like reserve a room."],answer:"I'd like to reserve a room.",explanation:"After 'would like' use 'to + infinitive'."},
@@ -9716,3 +9717,5 @@ QUESTION_BANK.idioms = {
   ]],
 ].forEach(([k, qs]) => { if (QUESTION_BANK[k]) QUESTION_BANK[k].questions.push(...qs); });
 
+// Academic Foundations section (ACBUS101A) — edit the questions in academic.js
+Object.assign(QUESTION_BANK, ACADEMIC_BANK);
