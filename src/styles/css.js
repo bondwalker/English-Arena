@@ -204,6 +204,10 @@ const css = `
   .topic-sec-sub b{font-weight:800}
   .topic-sec-arrow{flex-shrink:0;transition:transform 0.18s}
   .topic-sec.open .topic-sec-arrow{transform:rotate(180deg)}
+  .stress-btn{--acc:#ffffff;margin-bottom:0.9rem}
+  .stress-btn:hover{background:#eef1ff}
+  .stress-btn.on{box-shadow:0 0 0 4px var(--cobalt)}
+  .stress-btn .topic-sec-ico{background:var(--on-light)}
   .topic-sec-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:0.6rem;padding:0.9rem}
   @media (prefers-reduced-motion:reduce){.topic-sec-arrow{transition:none}}
   .solo-topic{position:relative;display:flex;align-items:center;gap:0.55rem;width:100%;padding:0.5rem 1.6rem 0.5rem 0.5rem;border:2px solid var(--line);border-radius:12px;background:color-mix(in srgb, var(--paper) 90%, var(--acc));color:var(--ink);font-size:0.84rem;font-weight:600;cursor:pointer;text-align:left;transition:transform 0.14s cubic-bezier(0.2,0.8,0.3,1.2),box-shadow 0.14s,border-color 0.14s,background 0.14s}
