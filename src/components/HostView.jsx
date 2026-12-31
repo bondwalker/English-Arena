@@ -770,15 +770,14 @@ export default function HostView({ onBack }) {
                   <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.1em", color: "var(--muted)" }}>{songPicked ? `${songSections(topicBank[0]).length} SECTIONS` : `${qCount} ROUNDS`}</span>
                 </div>
                 {/* Stress Battle — game mode */}
-                <button onClick={() => { setGameType(stressMode ? "mixed" : "stress_battle"); if (stressMode && selectedTopic === "stress_battle") setSelectedTopic(""); }}
-                  style={{ display: "flex", alignItems: "center", gap: "0.8rem", width: "100%", padding: "0.9rem 1.1rem", borderRadius: 12, marginBottom: "0.9rem", border: `2px solid ${stressMode ? "var(--cobalt)" : "var(--line)"}`, background: stressMode ? "rgba(91,139,255,0.12)" : "var(--paper)", cursor: "pointer", textAlign: "left" }}>
-                  <span style={{ fontSize: "1.3rem" }}>⚡</span>
-                  <span style={{ flex: 1 }}>
-                    <span style={{ display: "block", fontFamily: "'Fraunces',serif", fontWeight: 800, fontSize: "1.1rem", color: stressMode ? "var(--cobalt)" : "var(--ink)" }}>Stress Battle</span>
-                    <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>Word-stress mode · dedicated 209-word bank</span>
-                  </span>
-                  {stressMode && <span style={{ color: "var(--cobalt)", fontWeight: 800 }}>✓</span>}
-                </button>
+                <button className={"topic-sec-head stress-btn" + (stressMode ? " on" : "")} aria-pressed={stressMode} onClick={() => { setGameType(stressMode ? "mixed" : "stress_battle"); if (stressMode && selectedTopic === "stress_battle") setSelectedTopic(""); }}>
+          <span className="topic-sec-ico" aria-hidden="true">⚡</span>
+          <span className="topic-sec-text">
+            <span className="topic-sec-name">Stress Battle</span>
+            <span className="topic-sec-sub">Word-stress mode · dedicated 209-word bank</span>
+          </span>
+          {stressMode && <span style={{ fontWeight: 800, fontSize: "1.3rem" }}>✓</span>}
+        </button>
                 {stressMode ? (
                   <div style={{ padding: "1rem", borderRadius: 12, border: "1px solid rgba(91,139,255,0.3)", background: "rgba(91,139,255,0.07)", fontSize: "0.9rem", color: "var(--cobalt)" }}>
                     Stress Battle uses its own word bank — no topic needed. Tap it again to pick a topic instead.
