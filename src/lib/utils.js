@@ -55,6 +55,8 @@ export const TOPIC_THEME = {
   articles:              { accent: "var(--cobalt)", emoji: "🅰️", label: "Articles (a, an, the)" },
   prepositions:          { accent: "var(--leaf)",   emoji: "📍", label: "Prepositions of Time & Place" },
   asking_questions:      { accent: "var(--plum)",   emoji: "❓", label: "Asking Questions" },
+  verb_patterns:         { accent: "var(--tomato)", emoji: "🏃", label: "Verb + -ing or to" },
+  comparatives_superlatives: { accent: "var(--sun)", emoji: "🏆", label: "Comparatives & Superlatives" },
   emails:                { accent: "var(--aqua)",   emoji: "✉️", label: "Emails" },
   reports:               { accent: "var(--plum)",   emoji: "📝", label: "Reports" },
   paragraphs:            { accent: "var(--sun)",    emoji: "🧩", label: "Paragraphs" },
