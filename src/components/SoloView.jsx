@@ -6,6 +6,8 @@ import { goblinHead } from "../lib/bossArt.js";
 import { studyAdvice } from "../lib/skills.js";
 import { StudentAnswer } from "./StudentAnswer.jsx";
 import { QUESTION_BANK } from "../data/questions.js";
+import { SOLO_SECTIONS, cleanLabel, savedTopics } from "../lib/topics.js";
+import { TopicSections, ChosenTopic } from "./TopicSections.jsx";
 import { checkAnswer, reviewPrompt, reviewAnswer, rearrangeAnswer, storyInOrder, correctedSentence, typesForMode, stressBreakdown, ordinal, shuffle, themeFor, hasQuestionsFor } from "../lib/utils.js";
 import { readFaves, writeFaves, readSoloBest, writeSoloBest } from "../lib/storage.js";
 
@@ -24,6 +26,7 @@ export default function SoloView({ onBack }) {
   const [battle, setBattle]         = useState(null);   // the Boss Battle being played, or null for a quiz
   const [faves, setFaves]           = useState(() => readFaves());
   const [topicFilter, setTopicFilter] = useState("all");
+  const [openSection, setOpenSection] = useState(""); // the open section in the topic list
   const [soloBest, setSoloBest]     = useState(null); // {prevPct, prevStreak, best, newPct, newStreak, firstTime}
 
   // On finishing a solo run, compare against the stored per-topic best, then save the new best.
@@ -119,7 +122,6 @@ export default function SoloView({ onBack }) {
   const restart = () => { setPhase("setup"); setBattle(null); setQuestions([]); setQIndex(0); setResults([]); setStreak(0); setBestStreak(0); };
 
   const noStressBattle = new Set(["verb_tenses","present_perfect"]);
-  const cleanLabel = (l) => l.replace(/^[^\w]+\s*/, "");
   const DOTS = ["var(--tomato)", "var(--cobalt)", "var(--leaf)", "var(--plum)", "var(--sun)", "var(--aqua)"];
 
   // ── SETUP ──────────────────────────────────────────────────────────────────
@@ -163,18 +165,9 @@ export default function SoloView({ onBack }) {
         {topicFilter==="saved" && faves.length===0 && (
           <p style={{fontSize:"0.78rem",color:"var(--muted)",marginBottom:"0.6rem"}}>No saved topics yet — tap ★ on any topic to save it.</p>
         )}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:"0.5rem",maxHeight:"min(58vh,520px)",overflowY:"auto",padding:"0.5rem",border:"1px solid var(--line)",borderRadius:10}}>
           {(() => {
-            // Grammar-practice topics get their own labelled group, above the vocabulary themes.
-            const GRAMMAR_KEYS = new Set(["verb_tenses", "present_perfect", "past_continuous", "subject_verb_agreement", "countable_uncountable", "irregular_verbs", "articles", "prepositions", "asking_questions", "verb_patterns", "comparatives_superlatives"]);
-            const entries = Object.entries(QUESTION_BANK).filter(([k, t]) => k !== "stress_battle" && !t.song && (topicFilter==="all" || faves.includes(k))).sort((a,b) => cleanLabel(a[1].label).localeCompare(cleanLabel(b[1].label)));
-            const WRITING_KEYS = new Set(["emails", "reports", "paragraphs", "paraphrasing", "topic_sentences"]);
-            const gram = entries.filter(([k]) => GRAMMAR_KEYS.has(k));
-            const writing = entries.filter(([k]) => WRITING_KEYS.has(k));
-            const academic = Object.entries(QUESTION_BANK).filter(([k, t]) => t.academic && (topicFilter==="all" || faves.includes(k)));
-            const rest = entries.filter(([k, t]) => !GRAMMAR_KEYS.has(k) && !WRITING_KEYS.has(k) && !t.academic);
-            const hdr = (t) => <div key={"hdr-"+t} style={{gridColumn:"1 / -1",fontSize:"0.72rem",color:"var(--muted)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,margin:"0.15rem 0 0"}}>{t}</div>;
-            const item = ([key,{label,short}]) => {
+            // "full" is for the saved list, where "Reports" could be from two sections
+            const item = ([key,{label,short}], full) => {
               const sel = selectedTopic === key;
               const th = themeFor(key);
               return (
@@ -184,23 +177,14 @@ export default function SoloView({ onBack }) {
                     style={{"--acc":th.accent}}
                     onClick={() => { setSelectedTopic(key); if (!hasQuestionsFor(QUESTION_BANK[key].questions, gameType)) setGameType("mixed"); }}>
                     <span className="solo-topic-ico">{th.emoji}</span>
-                    <span style={{flex:1}}>{short || cleanLabel(label)}</span></button>
+                    <span style={{flex:1}}>{(!full && short) || cleanLabel(label)}</span></button>
                   <button onClick={(e) => { e.stopPropagation(); toggleFave(key); }} title={faves.includes(key)?"Remove from saved":"Save topic"} style={{position:"absolute",right:"0.3rem",top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:"0.85rem",color:faves.includes(key)?"var(--sun)":"var(--muted)",padding:"0.1rem",lineHeight:1}}>{faves.includes(key)?"★":"☆"}</button>
                 </div>
               );
             };
-            return <>
-              {gram.length > 0 && hdr("Grammar")}
-              {gram.map(item)}
-              {writing.length > 0 && hdr("Writing")}
-              {writing.map(item)}
-              {academic.length > 0 && hdr("Academic Foundations")}
-              {academic.map(item)}
-              {rest.length > 0 && hdr("Topics")}
-              {rest.map(item)}
-            </>;
+            if (topicFilter === "saved") return faves.length > 0 && <div className="topic-sec-body" style={{padding:0}}>{savedTopics(faves).map(t => item(t, true))}</div>;
+            return <TopicSections sections={SOLO_SECTIONS} open={openSection} setOpen={setOpenSection} selected={selectedTopic} renderTopic={t => item(t, false)} />;
           })()}
-        </div>
         </>)}
         </div>
         <div>
@@ -243,6 +227,7 @@ export default function SoloView({ onBack }) {
             </button>
           ))}
         </div>
+        {!stressMode && <ChosenTopic topic={selectedTopic} />}
         <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>{playBoss ? "Fight the goblin →" : "Start Practising →"}</button>
         </div>
         </div>

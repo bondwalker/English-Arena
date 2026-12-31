@@ -7,6 +7,8 @@ import { ClassSummary, hasSummary } from "./Study.jsx";
 import { countRound } from "../lib/skills.js";
 import { uniqueAvatars } from "../lib/bossArt.js";
 import { QUESTION_BANK } from "../data/questions.js";
+import { TOPIC_SECTIONS, cleanLabel } from "../lib/topics.js";
+import { TopicSections, ChosenTopic } from "./TopicSections.jsx";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
@@ -393,6 +395,7 @@ export default function HostView({ onBack }) {
   const [selectedTopic, setSelectedTopic] = useState("");
   const [gameType, setGameType] = useState("mixed");
   const [qCount, setQCount] = useState(8);
+  const [openSection, setOpenSection] = useState(""); // the open section in "Pick a game"
   const [error, setError] = useState("");
   const [bigText, setBigText] = useState(() => readFont());
   const [showReview, setShowReview] = useState(false);
@@ -718,21 +721,7 @@ export default function HostView({ onBack }) {
       {room.phase === "lobby" && (() => {
         const DOTS = ["var(--tomato)", "var(--cobalt)", "var(--leaf)", "var(--plum)", "var(--sun)", "var(--aqua)"];
         const noSB = new Set(); // no topics disabled — every topic now has a full question bank
-        const cleanLabel = (l) => l.replace(/^[^\w]+\s*/, "");
         const stressMode = gameType === "stress_battle";
-        const topicEntries = Object.entries(QUESTION_BANK)
-          .filter(([key]) => key !== "stress_battle")
-          .sort((a, b) => cleanLabel(a[1].label).localeCompare(cleanLabel(b[1].label)));
-        // Grammar-practice topics are shown in their own group, apart from the vocabulary themes.
-        const GRAMMAR_KEYS = new Set(["verb_tenses", "present_perfect", "past_continuous", "subject_verb_agreement", "countable_uncountable", "irregular_verbs", "articles", "prepositions", "asking_questions", "verb_patterns", "comparatives_superlatives"]);
-        const grammarEntries = topicEntries.filter(([k]) => GRAMMAR_KEYS.has(k));
-        // Writing topics (emails, reports, paragraphs, paraphrasing, topic sentences) get their own group too.
-        const WRITING_KEYS = new Set(["emails", "reports", "paragraphs", "paraphrasing", "topic_sentences"]);
-        const writingEntries = topicEntries.filter(([k]) => WRITING_KEYS.has(k));
-        const songEntries = topicEntries.filter(([, t]) => t.song);
-        // Academic Foundations keeps the order of the question bank, not A–Z
-        const academicEntries = Object.entries(QUESTION_BANK).filter(([, t]) => t.academic);
-        const themeEntries = topicEntries.filter(([k, t]) => !GRAMMAR_KEYS.has(k) && !WRITING_KEYS.has(k) && !t.song && !t.academic);
         const pickTopic = (key) => {
           setSelectedTopic(key);
           // Stress Battle, or a question type this topic doesn't have, falls back to Mixed
@@ -741,7 +730,6 @@ export default function HostView({ onBack }) {
         const topicBank = selectedTopic ? QUESTION_BANK[selectedTopic]?.questions : null;
         // a song always plays every verse in order, so Rounds and Warm-up don't apply
         const songPicked = !!QUESTION_BANK[selectedTopic]?.song;
-        const subLabel = (t) => <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.66rem", letterSpacing: "0.14em", color: "var(--muted)", margin: "0 0 0.5rem" }}>{t}</div>;
         const topicBtn = ([key, { label, short }]) => {
           const dis = noSB.has(key);
           const sel = selectedTopic === key;
@@ -782,7 +770,7 @@ export default function HostView({ onBack }) {
                   <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.1em", color: "var(--muted)" }}>{songPicked ? `${songSections(topicBank[0]).length} SECTIONS` : `${qCount} ROUNDS`}</span>
                 </div>
                 {/* Stress Battle — game mode */}
-                <button onClick={() => setGameType(stressMode ? "mixed" : "stress_battle")}
+                <button onClick={() => { setGameType(stressMode ? "mixed" : "stress_battle"); if (stressMode && selectedTopic === "stress_battle") setSelectedTopic(""); }}
                   style={{ display: "flex", alignItems: "center", gap: "0.8rem", width: "100%", padding: "0.9rem 1.1rem", borderRadius: 12, marginBottom: "0.9rem", border: `2px solid ${stressMode ? "var(--cobalt)" : "var(--line)"}`, background: stressMode ? "rgba(91,139,255,0.12)" : "var(--paper)", cursor: "pointer", textAlign: "left" }}>
                   <span style={{ fontSize: "1.3rem" }}>⚡</span>
                   <span style={{ flex: 1 }}>
@@ -796,44 +784,7 @@ export default function HostView({ onBack }) {
                     Stress Battle uses its own word bank — no topic needed. Tap it again to pick a topic instead.
                   </div>
                 ) : (
-                  <div style={{ maxHeight: 400, overflowY: "auto", paddingRight: "0.2rem" }}>
-                    {grammarEntries.length > 0 && (
-                      <>
-                        {subLabel("GRAMMAR")}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
-                          {grammarEntries.map(topicBtn)}
-                        </div>
-                      </>
-                    )}
-                    {writingEntries.length > 0 && (
-                      <>
-                        {subLabel("WRITING")}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
-                          {writingEntries.map(topicBtn)}
-                        </div>
-                      </>
-                    )}
-                    {academicEntries.length > 0 && (
-                      <>
-                        {subLabel("ACADEMIC FOUNDATIONS")}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
-                          {academicEntries.map(topicBtn)}
-                        </div>
-                      </>
-                    )}
-                    {songEntries.length > 0 && (
-                      <>
-                        {subLabel("SONGS")}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", marginBottom: "1.1rem" }}>
-                          {songEntries.map(topicBtn)}
-                        </div>
-                      </>
-                    )}
-                    {subLabel("TOPICS")}
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                      {themeEntries.map(topicBtn)}
-                    </div>
-                  </div>
+                  <TopicSections sections={TOPIC_SECTIONS} open={openSection} setOpen={setOpenSection} selected={selectedTopic} renderTopic={topicBtn} />
                 )}
               </div>
 
@@ -891,6 +842,7 @@ export default function HostView({ onBack }) {
                 </label>}
 
                 {error && <p className="text-coral" style={{ fontSize: "0.85rem" }}>{error}</p>}
+                {!stressMode && <ChosenTopic topic={selectedTopic} />}
                 <button className="btn btn-coral btn-full" disabled={!canStart} onClick={startNow} style={{ fontSize: "1.1rem", padding: "1.1rem", opacity: canStart ? 1 : 0.5 }}>
                   ▶ Start the game — {songPicked ? `whole song (${songSections(topicBank[0]).length} sections)` : `${qCount} questions`}
                 </button>
