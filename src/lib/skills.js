@@ -13,6 +13,7 @@ export const SKILLS = {
   pastcont: { name: "The past continuous", tip: "Use was or were + -ing for an action in progress in the past.", eg: "I was cooking when you called." },
   usedto: { name: "Used to (past habits)", tip: "Use “used to” + base verb for past habits. After “did”, write “use to”.", eg: "I used to smoke. Did you use to smoke?" },
   past: { name: "The simple past", tip: "Use the past form for finished actions. After did or didn’t, use the base verb.", eg: "I went out. I didn’t go home." },
+  irregular: { name: "Irregular verbs in the simple past", tip: "Learn verbs with the same pattern together, five at a time.", eg: "buy → bought, think → thought, bring → brought" },
   conditional: { name: "Conditionals (if sentences)", tip: "Don’t use “will” or “would” straight after “if”.", eg: "If it rains, we will stay home." },
   passive: { name: "The passive", tip: "Use the verb “be” + past participle.", eg: "The house was built in 1990." },
   modals: { name: "Modal verbs", tip: "After can, must, should, will and might, use the base verb.", eg: "You should see a doctor." },
@@ -141,7 +142,7 @@ export function skillOf(q, topic = "") {
 }
 
 // ─── One student's advice at the end of a game ───────────────────────────────
-const VERBS = ["agreement", "present", "perfect", "pastcont", "usedto", "past", "conditional", "passive", "modals", "verbpattern", "reported"];
+const VERBS = ["agreement", "present", "perfect", "pastcont", "usedto", "past", "irregular", "conditional", "passive", "modals", "verbpattern", "reported"];
 const GRAMMAR_TOPIC = /present|past|habits|paragraph|report|stress/i;
 
 const count = (list) => list.reduce((m, k) => (k ? { ...m, [k]: (m[k] || 0) + 1 } : m), {});

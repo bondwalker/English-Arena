@@ -1,4 +1,5 @@
 // Question bank — do not edit manually
+import { GRAMMAR_BANK } from "./grammar.js";
 export const QUESTION_BANK = {
   "travel_holidays": { label: "Travel & Holidays", questions: [
     {type:"multiple_choice",question:"Which phrase is correct when booking a hotel?",options:["I'd like to reserve a room.","I'd like to reserving a room.","I'd like reserve a room."],answer:"I'd like to reserve a room.",explanation:"After 'would like' use 'to + infinitive'."},
@@ -9547,6 +9548,9 @@ export const QUESTION_BANK = {
 };
 
 // Idioms pack — all fill_idiom questions pooled from every topic, offered as its own topic
+// More Grammar topics — edit the questions in grammar.js
+Object.assign(QUESTION_BANK, GRAMMAR_BANK);
+
 QUESTION_BANK.idioms = {
   label: "🎭 Idioms",
   questions: Object.values(QUESTION_BANK).flatMap(t => t.questions || []).filter(q => q.type === "fill_idiom"),
