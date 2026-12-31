@@ -1,5 +1,5 @@
 // More topics for the Grammar group (B1–B2): subject–verb agreement, countable and
-// uncountable nouns, and irregular verbs in the simple past.
+// uncountable nouns, irregular verbs, articles, prepositions, and asking questions.
 //
 // How to add a question: copy a line below. In "mc" and "odd" lists, write the
 // CORRECT answer first. The code mixes the order.
@@ -17,18 +17,18 @@
 const SPOTS = [1, 2, 0, 2, 0, 1, 0, 2, 1];
 const ORDERS = [[1, 0, 2], [2, 0, 1], [1, 2, 0], [0, 2, 1], [2, 1, 0]];
 
-function build(mainSkill, items) {
+function build(mainSkill, items, kind = "sentence") {
   let lists = 0, stories = 0, spots = 0;
   const place = ([right, ...rest]) => { rest.splice(SPOTS[lists++ % SPOTS.length], 0, right); return rest; };
   return items.map(([type, ...a]) => {
     const skill = mainSkill;
     switch (type) {
       case "mc": return { type: "multiple_choice", skill: a[3] || skill, question: a[0], options: place(a[1]), answer: a[1][0], explanation: a[2] };
-      case "tf": return { type: "true_false", skill: a[3] || skill, question: `'${a[0]}' is a correct sentence.`, answer: a[1] ? "True" : "False", explanation: a[2] };
+      case "tf": return { type: "true_false", skill: a[3] || skill, question: `'${a[0]}' is a correct ${kind}.`, answer: a[1] ? "True" : "False", explanation: a[2] };
       case "rule": return { type: "true_false", skill: a[3] || skill, question: a[0], answer: a[1] ? "True" : "False", explanation: a[2] };
       case "err": return { type: "error_spotter", skill: a[4] || skill, question: "Find the mistake:", sentence: a[0], errorWord: a[1], answer: a[2], explanation: a[3] };
       case "spot": return { type: "spot_sentence", skill: a[4] || skill, question: "Which sentence has a grammar mistake?", options: spots++ % 2 ? [a[0], a[2]] : [a[2], a[0]], answer: a[0], fix: a[1], explanation: a[3] };
-      case "words": return { type: "rearrange", skill: a[2] || skill, question: "Rearrange into a correct sentence:", words: a[0].split(" "), answer: a[0], explanation: a[1] };
+      case "words": return { type: "rearrange", skill: a[2] || skill, question: `Rearrange into a correct ${kind}:`, words: a[0].split(" "), answer: a[0], explanation: a[1] };
       case "match": return { type: "word_match", skill, question: a[0], pairs: [a[1], a[2]].map(([word, meaning]) => ({ word, meaning })), answer: "match_all_correct", explanation: a[3] };
       case "odd": return { type: "odd_one_out", skill, question: "Which word does not belong?", options: place(a[0]), answer: a[0][0], explanation: a[1] };
       case "hang": return { type: "hangman", skill, word: a[0], hint: a[1], explanation: `The word was “${a[0]}”.` };
@@ -343,6 +343,306 @@ const irregular = build("irregular", [
   ["story", "a birthday cake", ["My husband made a cake for my birthday.", "Before the party, he left it on the kitchen table.", "When the guests came, the dog had cream on his nose."], "Make the cake → leave it on the table → the guests arrive."],
 ]);
 
+// ─── Articles ────────────────────────────────────────────────────────────────
+const articles = build("articles", [
+  ["mc", "Complete: She is ___ engineer.", ["an", "a", "the"], "Use a or an with jobs. 'Engineer' starts with a vowel sound, so use 'an'."],
+  ["mc", "Complete: I waited for ___ hour.", ["an", "a", "the"], "The 'h' in 'hour' is silent, so it starts with a vowel sound: 'an hour'."],
+  ["mc", "Complete: My son goes to ___ university in Melbourne.", ["a", "an", "one of"], "'University' starts with a 'y' sound, so use 'a', not 'an'."],
+  ["mc", "Complete: ___ sun is very strong in Australia.", ["The", "A", "An"], "There is only one sun, so use 'the'."],
+  ["mc", "Complete: I saw a dog and a cat. ___ dog was wearing a hat!", ["The", "A", "An"], "We already know which dog, so use 'the' the second time."],
+  ["mc", "Complete: He is ___ tallest person in my family.", ["the", "a", "an"], "Use 'the' with superlatives: 'the tallest'."],
+  ["mc", "Which sentence is correct?", ["I love music.", "I love a music.", "I love musics."], "'Music' is uncountable. Use no article when you talk about something in general."],
+  ["mc", "Complete: She is learning to play ___ piano.", ["the", "a", "an"], "We usually say 'play the' + instrument: 'play the piano'."],
+  ["mc", "Which sentence is correct?", ["We had lunch at one o'clock.", "We had the lunch at one o'clock.", "We had a lunch at one o'clock."], "We usually use no article with meals: 'have breakfast', 'have lunch'."],
+  ["mc", "Complete: Can you close ___ door behind you, please?", ["the", "a", "an"], "We both know which door, so use 'the'."],
+  ["mc", "Which sentence is correct?", ["She lives in New Zealand.", "She lives in the New Zealand.", "She lives in a New Zealand."], "Most country names have no article."],
+  ["mc", "Complete: My cousin lives in ___ Philippines.", ["the", "a", "an"], "Use 'the' with plural country names: the Philippines, the Netherlands."],
+  ["mc", "Complete: I need ___ new umbrella. Mine is broken.", ["a", "an", "the"], "The next word is 'new', which starts with an 'n' sound, so use 'a'."],
+  ["mc", "Complete: I go to the gym three times ___ week.", ["a", "an", "the"], "Use 'a' to mean 'every' or 'per': 'three times a week'."],
+
+  ["tf", "My brother is teacher.", false, "Use a or an with jobs: 'My brother is a teacher.'"],
+  ["tf", "Dogs are friendly animals.", true, "We are talking about dogs in general, so there is no article."],
+  ["tf", "She is an honest person.", true, "The 'h' in 'honest' is silent, so 'an' is correct."],
+  ["tf", "He bought an used car.", false, "'Used' starts with a 'y' sound, so use 'a': 'He bought a used car.'"],
+  ["tf", "The moon looks beautiful tonight.", true, "There is only one moon in our sky, so 'the' is correct."],
+  ["tf", "We went to the bed very late.", false, "Say 'go to bed' with no article when you mean 'go to sleep'."],
+  ["tf", "This is best coffee in town.", false, "Use 'the' with superlatives: 'This is the best coffee in town.'"],
+  ["tf", "I usually go to work by train.", true, "We use no article after 'by' with transport: by train, by bus, by car."],
+  ["tf", "I have a idea.", false, "'Idea' starts with a vowel sound: 'I have an idea.'"],
+  ["tf", "They live in the United States.", true, "Use 'the' with country names that include words like 'States' or 'Kingdom'."],
+  ["tf", "The life is short, so eat the cake.", false, "Use no article for life in general: 'Life is short, so eat the cake.'"],
+  ["rule", "We choose 'a' or 'an' by the sound of the next word, not the spelling.", true, "For example: 'a university' (y sound) and 'an hour' (silent h)."],
+  ["rule", "We can use 'a' with plural nouns.", false, "'A' means one. With plural nouns, use 'some' or no article: 'some apples', 'apples'."],
+  ["rule", "We often use 'a' the first time we talk about something, and 'the' after that.", true, "For example: 'I bought a hat. The hat was too small.'"],
+
+  ["err", "She wants to be a actor when she finishes school.", "a", "an", "'Actor' starts with a vowel sound, so use 'an'."],
+  ["err", "He arrived half a hour late for his own party.", "a", "an", "The 'h' in 'hour' is silent, so say 'half an hour'."],
+  ["err", "My aunt works at an hospital near the beach.", "an", "a", "We say the 'h' in 'hospital', so use 'a'."],
+  ["err", "It was an useful lesson about money.", "an", "a", "'Useful' starts with a 'y' sound, so use 'a'."],
+  ["err", "This is a best pizza in Sydney.", "a", "the", "Use 'the' with superlatives: 'the best pizza'."],
+  ["err", "A sun rises in the east.", "A", "The", "There is only one sun, so use 'the'."],
+  ["err", "We stayed in a old hotel near the river.", "a", "an", "'Old' starts with a vowel sound, so use 'an': 'an old hotel'."],
+  ["err", "I have an headache after that meeting.", "an", "a", "We say the 'h' in 'headache', so use 'a'."],
+  ["err", "It was a first time I had tried surfing.", "a", "the", "Use 'the' with first, second and last: 'the first time'."],
+  ["err", "She found an European recipe for potato soup.", "an", "a", "'European' starts with a 'y' sound, so use 'a'."],
+  ["err", "My neighbour is a electrician and sings while he works.", "a", "an", "'Electrician' starts with a vowel sound, so use 'an'."],
+  ["err", "Can you pass me a salt, please?", "a", "the", "'Salt' is uncountable, so we can't use 'a'. We know which salt: 'the salt' on the table."],
+
+  ["spot", "The honesty is important to me.", "Honesty is important to me.", "The people in my class are honest.", "Use no article for ideas in general, such as honesty, love and life."],
+  ["spot", "My mother is nurse.", "My mother is a nurse.", "My parents are nurses.", "Use 'a' or 'an' with one person's job."],
+  ["spot", "We visited the Japan last spring.", "We visited Japan last spring.", "We visited the Netherlands last spring.", "Most countries have no article. Plural names, like 'the Netherlands', take 'the'."],
+  ["spot", "I had the breakfast at seven.", "I had breakfast at seven.", "I had a big breakfast at seven.", "Use no article with meals. We can use 'a' when there is an adjective: 'a big breakfast'."],
+  ["spot", "She has a beautiful eyes.", "She has beautiful eyes.", "She has a beautiful smile.", "'Eyes' is plural, so we can't use 'a'."],
+  ["spot", "He goes to work by the bus.", "He goes to work by bus.", "He sleeps on the bus.", "Use no article after 'by' with transport: 'by bus'."],
+  ["spot", "It was most boring film of the year.", "It was the most boring film of the year.", "It was a very boring film.", "Use 'the' with superlatives: 'the most boring film'."],
+  ["spot", "There is spider in my shoe.", "There is a spider in my shoe.", "There are spiders in my shed.", "A singular countable noun needs a word like 'a' before it: 'a spider'."],
+  ["spot", "My favourite sport is the tennis.", "My favourite sport is tennis.", "My favourite animal is the koala.", "Use no article with the names of sports."],
+  ["spot", "I'm learning the Spanish.", "I'm learning Spanish.", "I'm learning the Spanish alphabet.", "Use no article with the names of languages."],
+
+  ["words", "he works as an electrician", "Use 'an' before a job that starts with a vowel sound."],
+  ["words", "we stayed in an old hotel", "'Old' starts with a vowel sound, so use 'an'."],
+  ["words", "who ate the last biscuit", "Use 'the' with 'last', because there is only one last biscuit."],
+  ["words", "my uncle bought an electric car", "The article goes before the adjective: an + electric + car."],
+  ["words", "she plays the guitar really well", "Play + the + instrument."],
+  ["words", "I waited for an hour", "The 'h' in 'hour' is silent, so use 'an'."],
+  ["words", "he wants a cup of tea", "Use 'a' with one cup. 'Tea' has no article here."],
+  ["words", "we need a bigger table", "The article goes before the adjective: a + bigger + table."],
+  ["words", "why did you open the window", "We both know which window, so use 'the'."],
+  ["words", "I never eat breakfast", "Use no article with meals."],
+
+  ["match", "Match each article to the right word:", ["a", "university"], ["an", "umbrella"], "'University' starts with a 'y' sound. 'Umbrella' starts with a vowel sound."],
+  ["match", "Match each article to the right word:", ["an", "hour"], ["a", "house"], "The 'h' in 'hour' is silent. We say the 'h' in 'house'."],
+  ["match", "Match each sentence to its meaning:", ["I bought a car.", "You don't know which car."], ["I bought the car.", "You know which car."], "Use 'the' when the listener knows which one."],
+  ["match", "Match each article to the right words:", ["a", "good idea"], ["the", "best idea"], "Use 'the' with superlatives, such as 'the best'."],
+  ["match", "Match to make a sentence:", ["She plays the", "piano."], ["She plays", "tennis."], "Use 'the' with instruments and no article with sports."],
+  ["match", "Match each place to its article:", ["Netherlands", "the"], ["Brazil", "no article"], "Plural country names take 'the'. Most other countries have no article."],
+  ["match", "Match each sentence to its meaning:", ["I like coffee.", "all coffee, in general"], ["I like the coffee here.", "the coffee at this café"], "No article = in general. 'The' = a specific one."],
+  ["match", "Match the two halves:", ["once a", "week"], ["once an", "hour"], "Use 'a' or 'an' to mean 'every': once a week, once an hour."],
+
+  ["odd", ["university", "apple", "orange", "egg"], "We say 'a university', but 'an apple', 'an orange' and 'an egg'."],
+  ["odd", ["hour", "house", "hotel", "holiday"], "We say 'an hour', because the 'h' is silent. The others take 'a'."],
+  ["odd", ["Netherlands", "Japan", "Brazil", "Italy"], "We say 'the Netherlands'. The others have no article."],
+  ["odd", ["uniform", "uncle", "umbrella", "onion"], "We say 'a uniform' (y sound). The others take 'an'."],
+  ["odd", ["tennis", "piano", "guitar", "violin"], "We say 'play tennis', but 'play the piano', 'play the guitar' and 'play the violin'."],
+  ["odd", ["sun", "teacher", "doctor", "driver"], "We say 'the sun', because there is only one. The others are jobs: 'a teacher'."],
+  ["odd", ["an", "some", "many", "two"], "'An' goes with a singular noun. The others can go with plural nouns."],
+  ["odd", ["the best", "a car", "a dog", "a shop"], "Superlatives take 'the'. The others use 'a' for one thing."],
+
+  ["hang", "university", "It starts with 'u', but we say 'a' before it. People study there."],
+  ["hang", "umbrella", "You need an ___ when it rains."],
+  ["hang", "honest", "This person tells the truth. The first letter is silent."],
+  ["hang", "article", "The name for the words a, an and the"],
+  ["hang", "vowel", "We use 'an' before this kind of sound: a, e, i, o, u"],
+  ["hang", "silent", "You don't say this letter, like the 'h' in 'hour'"],
+  ["hang", "island", "A piece of land with water all around it. We say 'an' before it."],
+  ["hang", "uniform", "Special clothes for school or work. We say 'a' before it."],
+
+  ["story", "a lost hat", ["Last summer, I bought a hat at a market.", "The hat was so big that a strong wind took it away.", "Now a pelican in Manly has a very nice hat."], "'A hat' (first time) → 'the hat' (we know which one) → 'now'."],
+  ["story", "a job interview", ["Nadia saw an advertisement for a job at a bakery.", "She phoned the bakery and got an interview.", "The interview went well, and now she brings us free bread."], "'A bakery' → 'the bakery', 'an interview' → 'the interview'."],
+  ["story", "a surprise", ["There was a box outside my front door.", "I opened the box and found a cake inside.", "The cake was for my neighbour, but it was delicious."], "'A box' → 'the box', 'a cake' → 'the cake'."],
+  ["story", "a noisy night", ["We stayed in an old hotel near the sea.", "At midnight, we heard a strange noise in the hotel kitchen.", "The noise was only the cook, who was singing to the soup."], "'An old hotel' → 'a strange noise' → 'the noise'."],
+]);
+
+// ─── Prepositions of time and place ──────────────────────────────────────────
+const prepositions = build("preposition", [
+  ["mc", "Complete: My birthday is ___ March.", ["in", "on", "at"], "Use 'in' with months: in March, in July."],
+  ["mc", "Complete: The lesson starts ___ half past six.", ["at", "on", "in"], "Use 'at' with clock times."],
+  ["mc", "Complete: I have a dentist appointment ___ Tuesday.", ["on", "in", "at"], "Use 'on' with days."],
+  ["mc", "Complete: She was born ___ 1985.", ["in", "at", "on"], "Use 'in' with years."],
+  ["mc", "Complete: There is a beautiful painting ___ the wall.", ["on", "in", "at"], "Use 'on' for something that touches a surface, like a wall."],
+  ["mc", "Complete: The milk is ___ the fridge.", ["in", "on", "at"], "The milk is inside the fridge, so use 'in'."],
+  ["mc", "Complete: I'll meet you ___ the bus stop.", ["at", "in", "to"], "Use 'at' for a point where we meet or wait."],
+  ["mc", "Complete: Our flat is ___ the third floor.", ["on", "in", "at"], "Use 'on' with floors of a building."],
+  ["mc", "Complete: The bank is ___ the café and the library.", ["between", "next", "into"], "Use 'between' with two things, one on each side."],
+  ["mc", "Complete: We arrived ___ Australia five years ago.", ["in", "to", "at"], "Use 'arrive in' with countries and cities. We never say 'arrive to'."],
+  ["mc", "Complete: I usually drink coffee ___ the morning.", ["in", "on", "at"], "Say 'in the morning', 'in the afternoon' and 'in the evening'."],
+  ["mc", "Complete: We heard a possum on the roof ___ night.", ["at", "on", "to"], "We say 'at night'."],
+  ["mc", "Complete: There was a fly ___ my soup.", ["in", "at", "to"], "The fly was inside the soup, so use 'in'."],
+  ["mc", "Complete: Please finish the report ___ Friday. You can't be late!", ["by", "until", "since"], "'By Friday' means 'on Friday or before'."],
+
+  ["tf", "I'll see you on Monday morning.", true, "We say 'in the morning', but 'on Monday morning', because days take 'on'."],
+  ["tf", "The party is in Saturday.", false, "Use 'on' with days: 'The party is on Saturday.'"],
+  ["tf", "We arrived to the airport at six.", false, "Say 'arrive at' for a building: 'We arrived at the airport at six.'"],
+  ["tf", "He works at night and sleeps in the afternoon.", true, "We say 'at night', but 'in the afternoon'."],
+  ["tf", "I went to home after class.", false, "Use no preposition with 'go home': 'I went home after class.'"],
+  ["tf", "My phone is on the table.", true, "Use 'on' for a surface, such as a table."],
+  ["tf", "She lives in 25 George Street.", false, "Use 'at' with a full address: 'She lives at 25 George Street.'"],
+  ["tf", "The shop is opposite the station.", true, "Use no other preposition after 'opposite' here."],
+  ["tf", "I'll call you on next Friday.", false, "Use no preposition before 'next' and 'last': 'I'll call you next Friday.'"],
+  ["tf", "We sat in the taxi and stood on the train.", true, "Say 'in' a car or taxi, but 'on' a bus or train."],
+  ["tf", "It's very hot here at summer.", false, "Use 'in' with seasons: 'in summer'."],
+  ["rule", "We use 'on' with dates, such as 25 April.", true, "Use 'on' with days and dates: 'on 25 April'."],
+  ["rule", "We use 'at' with months and years.", false, "Use 'in' with months and years: 'in May', 'in 2020'."],
+  ["rule", "We say 'at home' and 'at work'.", true, "These are fixed phrases. We don't use 'the' in them."],
+
+  ["err", "My English class is in Wednesday evening.", "in", "on", "Use 'on' with days: 'on Wednesday evening'."],
+  ["err", "The concert starts on eight o'clock.", "on", "at", "Use 'at' with clock times."],
+  ["err", "They got married on 2015 after a very long lunch.", "on", "in", "Use 'in' with years."],
+  ["err", "I left my umbrella at the back seat of the car.", "at", "on", "The umbrella was on a surface: 'on the back seat'."],
+  ["err", "We arrived to the hotel after midnight.", "to", "at", "Say 'arrive at' for a building, not 'arrive to'."],
+  ["err", "Three magpies are sitting at my roof and watching me.", "at", "on", "The birds are touching the surface of the roof, so use 'on'."],
+  ["err", "She has lived here for 2018 with her two cats.", "for", "since", "Use 'since' with a starting point, such as a year. Use 'for' with a length of time."],
+  ["err", "We usually go camping on January.", "on", "in", "Use 'in' with months."],
+  ["err", "Turn left on the end of the street.", "on", "at", "We say 'at the end of' a street."],
+  ["err", "I've been waiting since three hours!", "since", "for", "Use 'for' with a length of time: 'for three hours'."],
+  ["err", "He isn't here today because he is in home.", "in", "at", "The fixed phrase is 'at home'."],
+  ["err", "My office is at the tenth floor.", "at", "on", "Use 'on' with floors: 'on the tenth floor'."],
+
+  ["spot", "I'll see you in Thursday.", "I'll see you on Thursday.", "I'll see you in December.", "Use 'on' with days and 'in' with months."],
+  ["spot", "He goes to work with bike.", "He goes to work by bike.", "He goes to work with his brother.", "Use 'by' with transport: by bike, by bus, by car."],
+  ["spot", "We arrived in the station at noon.", "We arrived at the station at noon.", "We arrived in London at noon.", "Say 'arrive at' for a station, and 'arrive in' for a city."],
+  ["spot", "Let's meet in five o'clock.", "Let's meet at five o'clock.", "Let's meet in five minutes.", "Use 'at' with clock times. 'In five minutes' means five minutes from now."],
+  ["spot", "I was born in 12 June.", "I was born on 12 June.", "I was born in June.", "Use 'on' with a date and 'in' with a month."],
+  ["spot", "The cat is hiding between the bed.", "The cat is hiding under the bed.", "The cat is hiding between two boxes.", "'Between' needs two or more things."],
+  ["spot", "She is sitting at a comfortable sofa.", "She is sitting on a comfortable sofa.", "She is sitting at a small desk.", "Say 'on a sofa', but 'at a desk' or 'at a table'."],
+  ["spot", "I went on Bali last year.", "I went to Bali last year.", "I went on a trip last year.", "Use 'go to' with places."],
+  ["spot", "He is listening the radio.", "He is listening to the radio.", "He is watching the news.", "We say 'listen to' something, but 'watch' something."],
+  ["spot", "We stayed there during two weeks.", "We stayed there for two weeks.", "We stayed there during the holidays.", "Use 'for' with a length of time. Use 'during' with a noun, such as 'the holidays'."],
+
+  ["words", "they live in a small town", "Use 'in' with towns, cities and countries."],
+  ["words", "she lives on the top floor", "Use 'on' with floors of a building."],
+  ["words", "he works at the airport", "Use 'at' when the place is where someone works."],
+  ["words", "they arrived at the wrong airport", "Arrive + at + building or place."],
+  ["words", "why is there a chicken on my desk", "Use 'on' for a surface, such as a desk."],
+  ["words", "who is on the phone", "The fixed phrase is 'on the phone'."],
+  ["words", "she slept on my sofa", "Use 'on' for a surface, such as a sofa."],
+  ["words", "we sat in the front row", "Say 'in the front row' at a cinema or a theatre."],
+  ["words", "what time did you arrive at work", "Arrive + at + work."],
+  ["words", "how did you get into my house", "'Into' shows movement from outside to inside."],
+
+  ["match", "Match each preposition to the right time:", ["on", "Sunday"], ["in", "August"], "Use 'on' with days and 'in' with months."],
+  ["match", "Match each preposition to the right time:", ["at", "midnight"], ["on", "1 January"], "Use 'at' with times and 'on' with dates."],
+  ["match", "Match to make a phrase:", ["for", "ten years"], ["since", "2016"], "'For' + length of time. 'Since' + starting point."],
+  ["match", "Match to make a phrase:", ["at", "the bus stop"], ["in", "the kitchen"], "'At' is for a point. 'In' is for inside a space."],
+  ["match", "Match to make a phrase:", ["arrive in", "Brisbane"], ["arrive at", "the office"], "Arrive in + city or country. Arrive at + building."],
+  ["match", "Match each sentence to its meaning:", ["Finish it by Friday.", "on Friday or before"], ["Work until Friday.", "continue, then stop on Friday"], "'By' is for a deadline. 'Until' is for something that continues."],
+  ["match", "Match the opposites:", ["above", "below"], ["in front of", "behind"], "These prepositions show opposite positions."],
+  ["match", "Match to make a phrase:", ["on", "the bus"], ["in", "the taxi"], "Say 'on' a bus, train or plane, but 'in' a car or taxi."],
+
+  ["odd", ["Monday", "July", "winter", "2024"], "We say 'on Monday'. The others take 'in'."],
+  ["odd", ["night", "the morning", "the afternoon", "the evening"], "We say 'at night'. The others take 'in'."],
+  ["odd", ["taxi", "bus", "train", "plane"], "We say 'in a taxi'. We say 'on' a bus, a train or a plane."],
+  ["odd", ["during", "behind", "under", "opposite"], "'During' is for time. The others are for place."],
+  ["odd", ["into", "since", "until", "during"], "'Into' is for movement. The others are for time."],
+  ["odd", ["June", "Friday", "Christmas Day", "25 April"], "We say 'in June'. The others take 'on'."],
+  ["odd", ["city", "home", "work", "school"], "We say 'in the city'. The others can follow 'at' with no article: at home, at work, at school."],
+  ["odd", ["above", "below", "under", "beneath"], "'Above' means higher. The others mean lower."],
+
+  ["hang", "between", "In the middle of two things"],
+  ["hang", "behind", "At the back of something. The opposite of 'in front of'."],
+  ["hang", "opposite", "Facing something, for example on the other side of the street"],
+  ["hang", "midnight", "Twelve o'clock at night. We say 'at' before it."],
+  ["hang", "during", "At some time in a lesson, a film or a holiday: '___ the film'"],
+  ["hang", "since", "From a time in the past until now: '___ 2019'"],
+  ["hang", "under", "In a lower place: 'The cat is ___ the bed.'"],
+  ["hang", "until", "Up to a time: 'I worked ___ six o'clock.'"],
+
+  ["story", "a busy Saturday", ["On Saturday, I got up at six in the morning.", "I arrived at the market at seven, before the crowds.", "At night, I fell asleep on the sofa with my shoes on."], "Six in the morning → seven → at night."],
+  ["story", "a missing phone", ["Mario couldn't find his phone, so he looked under the bed.", "It wasn't there, so he asked his wife to call it.", "Then they heard it ringing in the fridge, next to the cheese."], "Look under the bed → call the phone → hear it in the fridge."],
+  ["story", "moving to Australia", ["Amira arrived in Australia in 2015.", "Two years later, she found a job at a hospital.", "She has worked there since then, and she loves it."], "2015 → two years later → 'since then'."],
+  ["story", "a train trip", ["We got on the train at Central Station.", "During the trip, a dog slept on my feet.", "When we got off, my feet were very warm."], "Get on → during the trip → get off."],
+]);
+
+// ─── Asking questions ────────────────────────────────────────────────────────
+const questions = build("questions", [
+  ["mc", "Complete: Where ___ you live?", ["do", "are", "does"], "Present simple question with 'you': do + you + base verb."],
+  ["mc", "Complete: What time ___ the shop close?", ["does", "do", "is"], "'The shop' = it, so use 'does' + base verb."],
+  ["mc", "Complete: Where ___ you go on your last holiday?", ["did", "do", "were"], "'Your last holiday' is in the past, so use 'did' + base verb."],
+  ["mc", "Which question is correct?", ["What does this word mean?", "What means this word?", "What this word means?"], "Question word + does + subject + base verb."],
+  ["mc", "Complete: ___ you ever eaten kangaroo?", ["Have", "Did", "Do"], "'Ever' + past participle ('eaten') needs 'have': 'Have you ever eaten…?'"],
+  ["mc", "Complete: ___ bag is this? Is it yours?", ["Whose", "Who's", "Who"], "'Whose' asks about the owner. 'Who's' means 'who is'."],
+  ["mc", "Which question is correct?", ["Who called you?", "Who did called you?", "Who you called?"], "When 'who' is the subject, don't use 'did': 'Who called you?'"],
+  ["mc", "Complete: How ___ do you go to the gym?", ["often", "long time", "many"], "'How often' asks about the number of times: 'Twice a week.'"],
+  ["mc", "Which question is correct?", ["Can you help me?", "Do you can help me?", "You can to help me?"], "With 'can', put 'can' before the subject. Don't use 'do'."],
+  ["mc", "Complete: What ___ doing at the moment?", ["are you", "you are", "do you"], "Present continuous question: are + you + -ing."],
+  ["mc", "Which question is correct?", ["Can you tell me where the station is?", "Can you tell me where is the station?", "Can you tell me where does the station?"], "After 'Can you tell me', use normal word order: subject + verb."],
+  ["mc", "Complete: How ___ does it take to get to work?", ["long", "far", "often"], "'How long does it take' asks about time."],
+  ["mc", "Complete: Why ___ your sister come to the party?", ["didn't", "wasn't", "don't"], "Past question with 'your sister' and 'come': didn't + subject + base verb."],
+  ["mc", "Complete: What ___ your new boss like? Is she friendly?", ["is", "does", "do"], "'What is she like?' asks you to describe a person. 'What does she like?' asks about her tastes."],
+
+  ["tf", "Where you work?", false, "The question needs 'do': 'Where do you work?'"],
+  ["tf", "Did you sleep well?", true, "Did + subject + base verb."],
+  ["tf", "Does he speaks Italian?", false, "After 'does', use the base verb: 'Does he speak Italian?'"],
+  ["tf", "Who lives next door?", true, "'Who' is the subject here, so we don't need 'does'."],
+  ["tf", "What did you did yesterday?", false, "After 'did', use the base verb: 'What did you do yesterday?'"],
+  ["tf", "Are you hungry?", true, "With the verb 'be', put am, is or are before the subject."],
+  ["tf", "How old you are?", false, "In a question, the verb goes before the subject: 'How old are you?'"],
+  ["tf", "Do you know what time it is?", true, "After 'Do you know', use normal word order: 'what time it is'."],
+  ["tf", "Why did the chicken cross the road?", true, "Why + did + subject + base verb. The grammar is correct, but nobody knows the answer."],
+  ["tf", "How many children you have?", false, "The question needs 'do': 'How many children do you have?'"],
+  ["tf", "Has she finished her homework?", true, "Present perfect question: has + subject + past participle."],
+  ["rule", "In 'Who made this cake?', we need to add 'did'.", false, "'Who' is the subject, so we don't use 'did'. 'Who made this cake?' is correct."],
+  ["rule", "'Could you tell me where the toilet is?' is more polite than 'Where is the toilet?'.", true, "Indirect questions are longer, but they sound more polite."],
+  ["rule", "We use 'How much' to ask about a price.", true, "For example: 'How much is this jacket?'"],
+
+  ["err", "Where does Anna and Tom live?", "does", "do", "'Anna and Tom' = they, so use 'do'."],
+  ["err", "What did you bought at the market?", "bought", "buy", "After 'did', use the base verb: 'What did you buy?'"],
+  ["err", "Do she like living in the city?", "Do", "Does", "Use 'does' with 'she'."],
+  ["err", "How much people were at the concert?", "much", "many", "'People' is plural and countable, so use 'how many'."],
+  ["err", "Did you enjoyed the film about the talking fish?", "enjoyed", "enjoy", "After 'did', use the base verb: 'Did you enjoy…?'"],
+  ["err", "Who's dog is sleeping in my bed?", "Who's", "Whose", "Use 'whose' to ask about the owner. 'Who's' means 'who is'."],
+  ["err", "Does your boss works on Sundays?", "works", "work", "After 'does', use the base verb: 'Does your boss work…?'"],
+  ["err", "Where is you going this weekend?", "is", "are", "Use 'are' with 'you': 'Where are you going?'"],
+  ["err", "Have you ever rode a camel?", "rode", "ridden", "After 'have', use the past participle: ride → rode → ridden."],
+  ["err", "What time do the bank open on Fridays?", "do", "does", "'The bank' = it, so use 'does'."],
+  ["err", "How does they know my name?", "does", "do", "Use 'do' with 'they': 'How do they know?'"],
+  ["err", "Where was you when I called?", "was", "were", "Use 'were' with 'you': 'Where were you?'"],
+
+  ["spot", "Why you are laughing?", "Why are you laughing?", "I know why you are laughing.", "In a direct question, the verb 'be' goes before the subject."],
+  ["spot", "What means 'arvo'?", "What does 'arvo' mean?", "What is an 'arvo'?", "Use does + subject + base verb. ('Arvo' is Australian slang for 'afternoon'.)"],
+  ["spot", "Do you can swim?", "Can you swim?", "Do you like swimming?", "With 'can', don't use 'do'. Put 'can' before the subject."],
+  ["spot", "Where did you went last night?", "Where did you go last night?", "Where were you last night?", "After 'did', use the base verb."],
+  ["spot", "Do you know where is my hat?", "Do you know where my hat is?", "Where is my hat?", "After 'Do you know', use normal word order: subject + verb."],
+  ["spot", "How long you have lived here?", "How long have you lived here?", "How long did you live there?", "In a question, 'have' goes before the subject."],
+  ["spot", "Who did ate my yoghurt?", "Who ate my yoghurt?", "Who did you invite?", "When 'who' is the subject, use the past form without 'did'."],
+  ["spot", "Are you agree with me?", "Do you agree with me?", "Are you happy with me?", "'Agree' is a verb, so the question needs 'do'."],
+  ["spot", "What time the film starts?", "What time does the film start?", "What time is the film?", "Use does + subject + base verb."],
+  ["spot", "Did you be at work yesterday?", "Were you at work yesterday?", "Did you go to work yesterday?", "With the verb 'be', use was or were, not 'did'."],
+
+  ["words", "where does your brother work", "Question word + does + subject + base verb."],
+  ["words", "what did you have for lunch", "Question word + did + subject + base verb."],
+  ["words", "can you help me with this form", "Can + subject + base verb. Don't use 'do'."],
+  ["words", "how long did you wait for the bus", "How long + did + subject + base verb."],
+  ["words", "who broke my favourite cup", "'Who' is the subject, so we don't use 'did'."],
+  ["words", "have you ever seen a koala", "Have + subject + ever + past participle."],
+  ["words", "why are you wearing two hats", "Why + are + subject + -ing."],
+  ["words", "how many languages do you speak", "How many + plural noun + do + subject + base verb."],
+  ["words", "what kind of music do you like", "What kind of + noun + do + subject + base verb."],
+  ["words", "do you know where he lives", "After 'Do you know', use normal word order: 'where he lives'."],
+
+  ["match", "Match each question to its answer:", ["How often do you swim?", "Twice a week."], ["How long do you swim for?", "About an hour."], "'How often' = number of times. 'How long' = length of time."],
+  ["match", "Match each question to its answer:", ["What is he like?", "He's kind and funny."], ["What does he like?", "Football and pizza."], "'What is he like?' asks for a description. 'What does he like?' asks about his tastes."],
+  ["match", "Match each question to its answer:", ["Whose bike is that?", "It's Tom's."], ["Who is that?", "It's Tom."], "'Whose' asks about the owner. 'Who' asks about the person."],
+  ["match", "Match the two halves of each question:", ["Did you", "see the news?"], ["Have you", "seen the news?"], "Did + base verb. Have + past participle."],
+  ["match", "Match each question to its answer:", ["How far is it?", "Two kilometres."], ["How much is it?", "Two dollars."], "'How far' = distance. 'How much' = price."],
+  ["match", "Match each question to its answer:", ["Why are you late?", "Because I missed the bus."], ["When did you arrive?", "Five minutes ago."], "'Why' asks for a reason. 'When' asks for a time."],
+  ["match", "Match the two halves of each question:", ["Where do", "your parents live?"], ["Where does", "your sister live?"], "Use 'do' with they and 'does' with she."],
+  ["match", "Match the direct and polite questions:", ["Where is the bank?", "Could you tell me where the bank is?"], ["When is the bank open?", "Do you know when the bank is open?"], "In the polite question, the word order changes: subject + verb."],
+
+  ["odd", ["because", "why", "when", "where"], "'Because' starts an answer. The others start questions."],
+  ["odd", ["does", "do", "are", "have"], "'Does' goes with he, she and it. The others go with you, we and they."],
+  ["odd", ["how far", "how long", "how often", "when"], "'How far' asks about distance. The others ask about time."],
+  ["odd", ["who", "what time", "when", "how long"], "'Who' asks about a person. The others ask about time."],
+  ["odd", ["did", "can", "could", "should"], "'Did' is for the past. The others are modal verbs."],
+  ["odd", ["went", "go", "see", "eat"], "After 'did you', use a base verb. 'Went' is a past form."],
+  ["odd", ["eaten", "ate", "saw", "went"], "'Have you' goes with a past participle, such as 'eaten'. The others are simple past forms."],
+  ["odd", ["yesterday", "where", "who", "why"], "'Yesterday' is a time word. The others are question words."],
+
+  ["hang", "whose", "The question word for the owner: '___ phone is this?'"],
+  ["hang", "which", "The question word for a choice: '___ one do you want, red or blue?'"],
+  ["hang", "often", "How ___ do you cook? Every day."],
+  ["hang", "answer", "What you give after someone asks a question"],
+  ["hang", "polite", "Friendly and respectful. Indirect questions sound more like this."],
+  ["hang", "because", "The word that often starts an answer to 'Why?'"],
+  ["hang", "interview", "A meeting where someone asks you questions about a job"],
+  ["hang", "favourite", "The one you like the most: 'What is your ___ colour?'"],
+
+  ["story", "asking for directions", ["Excuse me, could you tell me where the library is?", "Yes, it's opposite the bank. Do you know where the bank is?", "No, sorry. I only arrived in town this morning!"], "Ask politely → answer with a question → 'No, sorry'."],
+  ["story", "a first conversation", ["Hi, I'm Rosa. What's your name?", "I'm Ken. Nice to meet you, Rosa. Where are you from?", "I'm from Chile. How about you, Ken?"], "Rosa asks Ken's name → Ken answers and asks Rosa → Rosa answers."],
+  ["story", "a café", ["Good morning! What would you like?", "A flat white, please. How much is that?", "It's five dollars. Would you like a biscuit with it?"], "Ask for the order → order and ask the price → say the price."],
+  ["story", "a job interview", ["Thanks for coming, Elena. Why do you want this job?", "Because I love working with animals.", "Great! Our crocodiles need a new dentist. When can you start?"], "'Why' question → 'Because' answer → the next question."],
+], "question");
+
 export const GRAMMAR_BANK = {
   subject_verb_agreement: {
     label: "Subject–Verb Agreement",
@@ -379,5 +679,42 @@ export const GRAMMAR_BANK = {
       tip: "Use one past form only. 'Did you go?' is correct. 'Did you went?' has two past forms.",
     },
     questions: irregular,
+  },
+  articles: {
+    label: "Articles (a, an, the)",
+    intro: {
+      sections: [
+        { heading: "A and an", form: "a + consonant sound  ·  an + vowel sound", examples: ["She is a nurse.", "I waited for an hour.", "He goes to a university in Perth."], use: "For one thing, when we don't know which one, and for jobs. Listen to the sound, not the spelling." },
+        { heading: "The", form: "the + noun", examples: ["Can you close the door?", "The sun is hot.", "It's the best café in town."], use: "When we know which one, when there is only one, and with superlatives." },
+        { heading: "No article", form: "noun (in general)", examples: ["I love music.", "Dogs are friendly.", "We had lunch at home."], use: "For things in general, meals, languages, sports and most countries." },
+      ],
+      tip: "First time = a. After that = the. 'I bought a hat. The hat was too small.'",
+    },
+    questions: articles,
+  },
+  prepositions: {
+    label: "Prepositions of Time & Place",
+    intro: {
+      sections: [
+        { heading: "Time", form: "at + time  ·  on + day or date  ·  in + month, year or season", examples: ["at six o'clock", "on Monday, on 25 April", "in July, in 2020, in summer"], use: "Some phrases to learn: in the morning, at night, on Monday morning." },
+        { heading: "Place", form: "at + point  ·  on + surface  ·  in + inside", examples: ["at the bus stop", "on the table", "in the fridge"], use: "Some phrases to learn: at home, at work, on the bus, in a taxi, on the third floor." },
+        { heading: "For and since", form: "for + length of time  ·  since + starting point", examples: ["for three years", "since 2019"], use: "Use them to say how long something has continued." },
+      ],
+      tip: "Say 'arrive in' a city or country and 'arrive at' a building. Never say 'arrive to'.",
+    },
+    questions: prepositions,
+  },
+  asking_questions: {
+    label: "Asking Questions",
+    intro: {
+      sections: [
+        { heading: "Most questions", form: "(question word) + do / does / did + subject + base verb", examples: ["Where do you live?", "What does she do?", "Did you sleep well?"], use: "Use 'do' and 'does' for the present, and 'did' for the past." },
+        { heading: "Be, can and have", form: "(question word) + be / can / have + subject", examples: ["Where are you from?", "Can you help me?", "Have you ever been to Perth?"], use: "Don't add 'do' to these questions. Put the first verb before the subject." },
+        { heading: "Who as the subject", form: "who + verb", examples: ["Who made this cake?", "Who lives next door?"], use: "When 'who' does the action, don't use do, does or did." },
+        { heading: "Polite questions", form: "Could you tell me + question word + subject + verb", examples: ["Could you tell me where the station is?", "Do you know what time it is?"], use: "In the second part, use the same word order as in a normal sentence." },
+      ],
+      tip: "'Did' already shows the past. Say 'Did you go?', not 'Did you went?'",
+    },
+    questions,
   },
 };

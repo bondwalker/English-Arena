@@ -26,6 +26,7 @@ export const SKILLS = {
   relative: { name: "Relative clauses (who, which, that)", tip: "Use who for people, which for things, and where for places.", eg: "The woman who lives next door is kind." },
   linking: { name: "Linking words", tip: "Check what comes next. Although + sentence, despite + noun or -ing.", eg: "Although it rained, we went out." },
   wordorder: { name: "Word order", tip: "Start with subject + verb + object. In questions, put the helping verb first.", eg: "She likes tea. Does she like tea?" },
+  questions: { name: "Asking questions", tip: "Use do, does or did + subject + base verb. With be, can and have, put that verb first.", eg: "Where do you live? Can you help me?" },
   grammar: { name: "Finding grammar mistakes", tip: "Read the sentence slowly. Check the verb first, then the small words.", eg: "He go to school. → He goes to school." },
   idioms: { name: "Idioms", tip: "Learn each idiom as one piece, with a sentence about your own life.", eg: "I’m on the fence about the new job." },
   stress: { name: "Word stress", tip: "Say the word aloud and make one part longer and louder.", eg: "PHO-to, pho-TO-gra-pher" },

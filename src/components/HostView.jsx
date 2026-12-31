@@ -722,7 +722,7 @@ export default function HostView({ onBack }) {
           .filter(([key]) => key !== "stress_battle")
           .sort((a, b) => cleanLabel(a[1].label).localeCompare(cleanLabel(b[1].label)));
         // Grammar-practice topics are shown in their own group, apart from the vocabulary themes.
-        const GRAMMAR_KEYS = new Set(["verb_tenses", "present_perfect", "past_continuous", "subject_verb_agreement", "countable_uncountable", "irregular_verbs"]);
+        const GRAMMAR_KEYS = new Set(["verb_tenses", "present_perfect", "past_continuous", "subject_verb_agreement", "countable_uncountable", "irregular_verbs", "articles", "prepositions", "asking_questions"]);
         const grammarEntries = topicEntries.filter(([k]) => GRAMMAR_KEYS.has(k));
         // Writing topics (emails, reports, paragraphs, paraphrasing, topic sentences) get their own group too.
         const WRITING_KEYS = new Set(["emails", "reports", "paragraphs", "paraphrasing", "topic_sentences"]);
