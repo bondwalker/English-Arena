@@ -36,17 +36,17 @@ const css = `
   .pv-match{max-width:1120px;margin:0 auto;padding:.8rem 1rem 1.2rem;display:grid;gap:.75rem}
   .pv-top{white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
   .pv-scroll{overflow-x:auto;border-radius:18px;-webkit-overflow-scrolling:touch}
-  .pv-photo{position:relative;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
+  .pv-photo{position:relative;isolation:isolate;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
   .pv-photo img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
   .pv-stick{position:sticky;top:0;z-index:5;background:var(--cream);display:grid;gap:.75rem;padding:.3rem 0;min-width:0}
   .pv-spot{position:absolute;transform:translate(-50%,-50%);border:4px solid transparent;border-radius:16px;background:none;padding:0;cursor:pointer}
-  .pv-mark{position:absolute;z-index:99;pointer-events:none}
-  .pv-mark i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
+  .pv-mark{position:absolute;pointer-events:none}
+  .pv-mark i{z-index:101;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
   .pv-spot[aria-pressed=true]{border-color:#ffce47;background:rgba(255,206,71,.28)}
   .pv-spot:focus-visible{outline:4px solid #14183d;outline-offset:2px}
   .pv-spot.done{cursor:default}
   .pv-mark.done i{width:30px;height:30px;background:#7adc5a;display:grid;place-items:center;font:900 15px/1 'DM Sans',sans-serif;color:#14183d;font-style:normal}
-  .pv-mark b{display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
+  .pv-mark b{z-index:100;display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
   @container (min-width:780px){.pv-mark.done b{display:block;font-size:11.5px;padding:2px 7px}}
   @container (min-width:900px){.pv-mark.done b{font-size:13px;padding:3px 9px}}
   .pv-spot.flash{border-color:#ff3d8f;animation:pvFlash .6s 5}
@@ -91,7 +91,9 @@ export const PictureStyle = () => <style>{css}</style>;
 const useClip = () => "pv" + useId().replace(/[^a-z0-9]/gi, "");
 
 const rect = ([x, y, w, h], r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-const outline = (w) => (w.poly ? `M${w.poly.map(p => p.join(" ")).join("L")}z` : rect(w.box, Math.min(26, w.box[3] / 4)));
+const partsOf = (w) => w.parts || [w.box];
+const outline = (w) => (w.poly ? `M${w.poly.map(p => p.join(" ")).join("L")}z` : partsOf(w).map(b => rect(b, Math.min(26, b[2] / 4, b[3] / 4))).join(""));
+export const fullName = (q) => <>{q.answer}{q.also && <span style={{ fontSize: "0.62em", fontWeight: 700 }}> (or {q.also})</span>}</>;
 const viewOf = (w) => w.view || w.box;
 
 // One thing cut out of the big photo. Some things need their neighbours in the
@@ -105,7 +107,7 @@ export function CloseUp({ q, word = q.answer, alt = "" }) {
       <clipPath id={id}><path d={frame} /></clipPath>
       <g clipPath={`url(#${id})`}>
         <image href={photo} width={size[0]} height={size[1]} />
-        {(w.view || w.poly) && <><path fillRule="evenodd" d={frame + outline(w)} fill="#0f1226" opacity=".5" /><path className="pv-ring" d={outline(w)} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 4 }} /></>}
+        {(w.view || w.poly || w.parts) && <><path fillRule="evenodd" d={frame + outline(w)} fill="#0f1226" opacity=".5" /><path className="pv-ring" d={outline(w)} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 4 }} /></>}
       </g>
     </svg>
   );
@@ -145,7 +147,7 @@ export function HostPictureReveal({ q }) {
     <div className="sa-anim-pop">
       <PictureStyle />
       <Scene q={q} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "50vh", aspectRatio: PICTURE_LEVELS[q.level].size.join("/"), margin: "0 auto" }} />
-      <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2rem,4.6vw,3.8rem)", lineHeight: 1.05, margin: "0.9rem 0 0.4rem" }}>{q.answer}</h1>
+      <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2rem,4.6vw,3.8rem)", lineHeight: 1.05, margin: "0.9rem 0 0.4rem" }}>{fullName(q)}</h1>
       <p style={{ fontSize: "clamp(1.1rem,1.9vw,1.55rem)", lineHeight: 1.4 }}>{q.def}</p>
       <p style={{ fontSize: "clamp(1.1rem,1.9vw,1.55rem)", lineHeight: 1.4, fontStyle: "italic" }}>{q.explanation}</p>
     </div>
@@ -245,15 +247,15 @@ export function PictureMatch({ questions, onFinish, onExit }) {
         <div className="pv-photo" style={{ "--ratio": W / H }}>
           <img src={photo} alt="" />
           {spots.map((q, i) => {
-            const thing = pictureWord(q), [x, y, w, h] = thing.box, a = q.answer, ok = done.includes(a);
-            const [dx, dy] = thing.dot || [x + w / 2, y + h / 2];
+            const thing = pictureWord(q), [bx, by, bw, bh] = partsOf(thing)[0], a = q.answer, ok = done.includes(a);
+            const [dx, dy] = thing.dot || [bx + bw / 2, by + bh / 2];
             // smaller things sit on top, so the drain can be tapped inside the sink
-            const layer = spots.filter(o => { const b = pictureWord(o).box; return b[2] * b[3] > w * h; }).length + 1;
+            const layer = spots.filter(o => { const b = pictureWord(o).box; return b[2] * b[3] > thing.box[2] * thing.box[3]; }).length + 1;
             return (<Fragment key={a}>
-              <button className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
+              {partsOf(thing).map(([x, y, w, h], part) => <button key={part} className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
                 aria-label={ok ? a : `Thing ${i + 1} in the photo`} onClick={() => tapSpot(a)}
-                style={{ zIndex: layer, left: `${(x + w / 2) / W * 100}%`, top: `${(y + h / 2) / H * 100}%`, width: `max(40px,${w / W * 100}%)`, height: `max(40px,${h / H * 100}%)`,
-                  ...(thing.poly ? { clipPath: `polygon(${thing.poly.map(([px, py]) => `${(px - x) / w * 100}% ${(py - y) / h * 100}%`).join()})` } : {}) }} />
+                style={{ zIndex: layer, left: `${(x + w / 2) / W * 100}%`, top: `${(y + h / 2) / H * 100}%`, width: `max(32px,${w / W * 100}%)`, height: `max(32px,${h / H * 100}%)`,
+                  ...(thing.poly ? { clipPath: `polygon(${thing.poly.map(([px, py]) => `${(px - x) / w * 100}% ${(py - y) / h * 100}%`).join()})` } : {}) }} />)}
               <span className={"pv-mark" + (ok ? " done" : "")} aria-hidden="true" style={{ left: `${dx / W * 100}%`, top: `${dy / H * 100}%` }}><i>{ok ? "✓" : ""}</i>{ok && <b>{a}</b>}</span>
             </Fragment>);
           })}
@@ -282,7 +284,7 @@ export function PictureReview({ questions, missed = [], title = "Your picture re
         {list.map(q => (
           <li key={q.answer}>
             <div className="pv-pic"><CloseUp q={q} alt={q.answer} /></div>
-            <div>{isMissed(q) && <em>Practise this one</em>}<h3>{q.answer}</h3><p>{q.def}</p><p>{q.explanation}</p></div>
+            <div>{isMissed(q) && <em>Practise this one</em>}<h3>{fullName(q)}</h3><p>{q.def}</p><p>{q.explanation}</p></div>
           </li>
         ))}
       </ul>

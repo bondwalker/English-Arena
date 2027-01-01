@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { QUESTION_BANK } from "../data/questions.js";
 import { topicName } from "../lib/topics.js";
 
 // One big button for each section. Only one section is open at a time, and a
 // closed section still shows the topic that was chosen in it.
 export function TopicSections({ sections, open, setOpen, selected, renderTopic }) {
+  const [room, setRoom] = useState(() => QUESTION_BANK[selected]?.room || "kitchen"); // Picture Vocabulary only
   const openRef = useRef(null);
   // Opening a section closes the one above it, so keep the new heading on the screen
   useEffect(() => {
@@ -12,7 +14,7 @@ export function TopicSections({ sections, open, setOpen, selected, renderTopic }
   }, [open]);
   return (
     <div className="topic-sections">
-      {sections.map(({ id, name, emoji, accent, topics }) => {
+      {sections.map(({ id, name, emoji, accent, topics, rooms }) => {
         const isOpen = open === id;
         const chosen = topics.some(([k]) => k === selected);
         return (
@@ -21,11 +23,16 @@ export function TopicSections({ sections, open, setOpen, selected, renderTopic }
               <span className="topic-sec-ico" aria-hidden="true">{emoji}</span>
               <span className="topic-sec-text">
                 <span className="topic-sec-name">{name}</span>
-                <span className="topic-sec-sub">{chosen && !isOpen ? <b>✓ {topicName(selected)}</b> : `${topics.length} ${id === "songs" ? "songs" : id === "pictures" ? (topics.length === 1 ? "level" : "levels") : "topics"}`}</span>
+                <span className="topic-sec-sub">{chosen && !isOpen ? <b>✓ {topicName(selected)}</b> : `${rooms ? `${rooms.length} rooms, ` : ""}${topics.length} ${id === "songs" ? "songs" : id === "pictures" ? (topics.length === 1 ? "level" : "levels") : "topics"}`}</span>
               </span>
               <svg className="topic-sec-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
-            {isOpen && <div id={`topics-${id}`} className="topic-sec-body">{topics.map(renderTopic)}</div>}
+            {isOpen && <div id={`topics-${id}`} className="topic-sec-body">
+              {rooms && <div className="room-tabs" role="group" aria-label="Choose a room">
+                {rooms.map(r => <button key={r.id} aria-pressed={room === r.id} onClick={() => setRoom(r.id)}><span aria-hidden="true">{r.emoji}</span> {r.name}</button>)}
+              </div>}
+              {(rooms ? topics.filter(([, t]) => t.room === room) : topics).map(renderTopic)}
+            </div>}
           </div>
         );
       })}

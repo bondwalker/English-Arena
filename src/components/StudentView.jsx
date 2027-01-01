@@ -8,7 +8,7 @@ import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
-import { CloseUp, PictureStyle, PictureReview } from "./Picture.jsx";
+import { CloseUp, fullName, PictureStyle, PictureReview } from "./Picture.jsx";
 import { isPicture, pictureLabel, speedBonus } from "../lib/pictures.js";
 import { StressDots } from "./ui.jsx";
 
@@ -108,16 +108,17 @@ export default function StudentView({ onBack, initialCode = "" }) {
   };
 
   // Boss Battle and Picture Vocabulary: the teacher's screen saves the room every second, and once in a while that can wipe
-  // an answer that arrives at the same moment. If ours has gone missing, send it once more.
+  // an answer that arrives at the same moment. If ours has gone missing, send it again until it is saved.
   useEffect(() => {
     const sent = sentRef.current;
     if (!db || !(isBoss(room) || isPicture(room?.currentQ)) || room.phase !== "question" || myAnswer === null || !sent) return;
-    if (sent.again || sent.qIndex !== room.qIndex || room.answers?.[name]) return;
-    const t = setTimeout(() => {
-      sent.again = true;
+    if (sent.qIndex !== room.qIndex || room.answers?.[name]) return;
+    let tries = 0;
+    const t = setInterval(() => {
+      if (++tries >= 8) clearInterval(t);
       set(ref(db, `rooms/${room.code}/answers/${name}`), sent.entry).catch(() => {});
-    }, 1500);
-    return () => clearTimeout(t);
+    }, 1100 + Math.random() * 500);
+    return () => clearInterval(t);
   }, [myAnswer, room?.phase, room?.qIndex, !!room?.answers?.[name]]);
 
   // Save only this student's avatar, never the whole room
@@ -314,7 +315,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
                   {isPicture(q) ? (
                     <div><PictureStyle />
                       <div style={{ height: 150 }}><CloseUp q={q} alt={q.answer} /></div>
-                      <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.7rem", color: "var(--sun)", lineHeight: 1.2, margin: "0.5rem 0 0.2rem" }}>{q.answer}</div>
+                      <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.7rem", color: "var(--sun)", lineHeight: 1.2, margin: "0.5rem 0 0.2rem" }}>{fullName(q)}</div>
                       <p style={{ fontSize: "1rem", lineHeight: 1.4 }}>{q.def}</p>
                     </div>
                   ) : isSong ? (

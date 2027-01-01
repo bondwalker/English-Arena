@@ -208,6 +208,9 @@ const css = `
   .stress-btn:hover{background:#eef1ff}
   .stress-btn.on{box-shadow:0 0 0 4px var(--cobalt)}
   .stress-btn .topic-sec-ico{background:var(--on-light)}
+  .room-tabs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.5rem}
+  .room-tabs button{flex:1 1 auto;min-height:46px;border:2px solid var(--acc);border-radius:999px;background:none;color:var(--ink);font:700 1rem/1.1 'DM Sans',sans-serif;padding:0.4rem 0.9rem;cursor:pointer}
+  .room-tabs button[aria-pressed=true]{background:var(--acc);color:var(--on-light)}
   .topic-sec-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:0.6rem;padding:0.9rem}
   @media (prefers-reduced-motion:reduce){.topic-sec-arrow{transition:none}}
   .solo-topic{position:relative;display:flex;align-items:center;gap:0.55rem;width:100%;padding:0.5rem 1.6rem 0.5rem 0.5rem;border:2px solid var(--line);border-radius:12px;background:color-mix(in srgb, var(--paper) 90%, var(--acc));color:var(--ink);font-size:0.84rem;font-weight:600;cursor:pointer;text-align:left;transition:transform 0.14s cubic-bezier(0.2,0.8,0.3,1.2),box-shadow 0.14s,border-color 0.14s,background 0.14s}

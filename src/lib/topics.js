@@ -2,6 +2,7 @@
 // To move a topic to Grammar or Writing, add its key to the list below. Every
 // topic that is not in another section goes to Everyday Topics.
 import { QUESTION_BANK } from "../data/questions.js";
+import { PICTURE_ROOMS } from "../data/pictures.js";
 
 const GRAMMAR = new Set(["verb_tenses", "present_perfect", "past_continuous", "subject_verb_agreement", "countable_uncountable", "irregular_verbs", "articles", "prepositions", "asking_questions", "verb_patterns", "comparatives_superlatives"]);
 const WRITING = new Set(["emails", "reports", "paragraphs", "paraphrasing", "topic_sentences"]);
@@ -18,7 +19,7 @@ export const TOPIC_SECTIONS = [
   { id: "grammar", name: "Grammar", emoji: "📘", accent: "var(--sun)", topics: sorted.filter(([k]) => GRAMMAR.has(k)) },
   { id: "everyday", name: "Everyday Topics", emoji: "☕", accent: "var(--plum)", topics: sorted.filter(other) },
   // Picture Vocabulary keeps the order of the levels, not A–Z
-  { id: "pictures", name: "Picture Vocabulary", emoji: "🖼️", accent: "var(--leaf)", topics: all.filter(([, t]) => t.picture) },
+  { id: "pictures", name: "Picture Vocabulary", emoji: "🖼️", accent: "var(--leaf)", rooms: PICTURE_ROOMS, topics: all.filter(([, t]) => t.picture) },
   { id: "writing", name: "Writing", emoji: "✍️", accent: "#ff9a3d", topics: sorted.filter(([k]) => WRITING.has(k)) },
   { id: "songs", name: "Songs", emoji: "🎵", accent: "var(--cobalt)", topics: sorted.filter(([, t]) => t.song) },
   // Academic Foundations is for advanced students. It keeps the order of the question bank, not A–Z
