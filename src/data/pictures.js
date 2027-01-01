@@ -151,8 +151,8 @@ export const PICTURE_LEVELS = {
     words: [
       { word: "dishwashing liquid", box: [120, 250, 104, 224], def: "Liquid soap used to wash dishes by hand.", eg: "Add a little dishwashing liquid to the water.", alt: ["detergent", "dishwashing detergent", "dish soap", "washing up liquid"] },
       { word: "sponge", box: [240, 392, 144, 82], def: "A soft, absorbent item used to clean surfaces or dishes.", eg: "Wipe the sink with a sponge." },
-      { word: "scrubbing brush", box: [390, 354, 154, 118], def: "A brush used to remove dirt or stuck-on food.", eg: "Clean the pan with a scrubbing brush.", alt: ["scrub brush"] },
-      { word: "scourer", box: [536, 392, 126, 78], def: "A rough cleaning pad used to remove stubborn dirt.", eg: "Use a scourer to clean the stainless steel pot.", alt: ["scouring pad"] },
+      { word: "scrubbing brush", box: [390, 354, 154, 118], def: "A brush used to remove dirt or stuck-on food.", eg: "Clean the pan with a scrubbing brush.", alt: ["scrub brush"], dot: [455, 378] },
+      { word: "scourer", box: [536, 392, 126, 78], def: "A rough cleaning pad used to remove stubborn dirt.", eg: "Use a scourer to clean the stainless steel pot.", alt: ["scouring pad"], dot: [612, 436] },
       { word: "tea towel", box: [226, 180, 228, 194], def: "A cloth used to dry dishes.", eg: "Dry the plates with a tea towel." },
       { word: "dishcloth", box: [48, 640, 312, 198], def: "A cloth used to wash dishes or wipe surfaces.", eg: "Wipe the benchtop with a dishcloth." },
       { word: "dish rack", box: [1024, 252, 320, 214], def: "A rack used to hold dishes while they dry.", eg: "Leave the clean dishes in the dish rack.", alt: ["drying rack", "dish drainer"] },

@@ -34,7 +34,7 @@ const css = `
   .pv-sent{font-weight:700;color:var(--sun);font-size:1.15rem}
 
   .pv-match{max-width:1120px;margin:0 auto;padding:.8rem 1rem 1.2rem;display:grid;gap:.75rem}
-  .pv-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
+  .pv-top{white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
   .pv-scroll{overflow-x:auto;border-radius:18px;-webkit-overflow-scrolling:touch}
   .pv-photo{position:relative;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
   .pv-photo img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
@@ -47,7 +47,8 @@ const css = `
   .pv-spot.done{cursor:default}
   .pv-mark.done i{width:30px;height:30px;background:#7adc5a;display:grid;place-items:center;font:900 15px/1 'DM Sans',sans-serif;color:#14183d;font-style:normal}
   .pv-mark b{display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
-  @container (min-width:900px){.pv-mark.done b{display:block}}
+  @container (min-width:780px){.pv-mark.done b{display:block;font-size:11.5px;padding:2px 7px}}
+  @container (min-width:900px){.pv-mark.done b{font-size:13px;padding:3px 9px}}
   .pv-spot.flash{border-color:#ff3d8f;animation:pvFlash .6s 5}
   @keyframes pvFlash{50%{background:rgba(255,61,143,.45)}}
   .pv-say{min-height:3.1em;display:flex;align-items:center;border-radius:14px;padding:.55rem .9rem;background:var(--paper);line-height:1.35;font-size:1rem}
@@ -66,6 +67,23 @@ const css = `
   .pv-cards p{margin:0;font-size:1rem;line-height:1.4}
   .pv-cards p+p{margin-top:.35rem;font-style:italic}
   .pv-cards em{display:inline-block;font:700 .85rem/1 'DM Sans',sans-serif;background:#ffce47;border-radius:999px;padding:.3rem .6rem;margin-bottom:.4rem}
+  /* Sideways tablets, computers and phones: photo on the left, words on the right, no page scrolling */
+  @media (orientation:landscape){
+    .pv-match{max-width:1500px;height:100vh;height:100svh;padding:.7rem 1rem;grid-template-columns:minmax(0,1fr) clamp(290px,27vw,380px);grid-template-rows:auto auto minmax(0,1fr);gap:.6rem 1rem;overflow:hidden}
+    .pv-stick{display:contents}
+    .pv-scroll{grid-column:1;grid-row:1/-1;align-self:center}
+    .pv-photo{width:min(100%,(100svh - 1.4rem)*var(--ratio));margin:0 auto}
+    .pv-top,.pv-say,.pv-bank,.pv-match>.pv-send{grid-column:2}
+    .pv-top{grid-row:1}.pv-say{grid-row:2;min-height:5.2em}
+    .pv-bank,.pv-match>.pv-send{grid-row:3;align-self:start}
+    .pv-bank{max-height:100%;overflow-y:auto;justify-content:flex-start;align-content:flex-start;-webkit-overflow-scrolling:touch}
+  }
+  @media (orientation:landscape) and (max-height:480px){
+    .pv-match{grid-template-columns:minmax(0,1fr) 190px}
+    .pv-top{gap:.4rem;font-size:.8rem}
+    .pv-say{min-height:0;font-size:.85rem;padding:.35rem .6rem}
+    .pv-photo{width:max(100%,(100svh - 1.4rem)*var(--ratio))}
+  }
   @media (prefers-reduced-motion:reduce){.pv-dark,.pv-spot.flash,.pv-opt.mine,.pv-find button.mine{animation:none}}
 `;
 export const PictureStyle = () => <style>{css}</style>;
@@ -243,7 +261,7 @@ export function PictureMatch({ questions, onFinish, onExit }) {
       </div>
       <div className={"pv-say" + (say ? (say.ok ? " ok" : " no") : "")} aria-live="polite">
         {word && !flash ? <span>Now tap the <b>{word}</b> in the photo.</span> : spot ? <span>Now choose the word for it.</span>
-          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo. On a phone, swipe the photo to see more.</span>}
+          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo. On a small screen, swipe the photo to see more.</span>}
       </div>
       </div>
       {finished
