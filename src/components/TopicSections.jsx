@@ -21,7 +21,7 @@ export function TopicSections({ sections, open, setOpen, selected, renderTopic }
               <span className="topic-sec-ico" aria-hidden="true">{emoji}</span>
               <span className="topic-sec-text">
                 <span className="topic-sec-name">{name}</span>
-                <span className="topic-sec-sub">{chosen && !isOpen ? <b>✓ {topicName(selected)}</b> : `${topics.length} ${id === "songs" ? "songs" : "topics"}`}</span>
+                <span className="topic-sec-sub">{chosen && !isOpen ? <b>✓ {topicName(selected)}</b> : `${topics.length} ${id === "songs" ? "songs" : id === "pictures" ? (topics.length === 1 ? "level" : "levels") : "topics"}`}</span>
               </span>
               <svg className="topic-sec-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>

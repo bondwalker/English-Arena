@@ -106,7 +106,7 @@ export function SoloBattle({ room, setRoom, onFinish, onExit, answerProps, reset
   );
 }
 
-export function SoloBossEnd({ room, best, onAgain, onRetry, onNewTopic, onHome }) {
+export function SoloBossEnd({ room, best, review, onAgain, onRetry, onNewTopic, onHome }) {
   const [open, setOpen] = useState(false);
   const me = room.players[ME], beaten = room.boss.ko > 0;
   const wrong = wrongQuestions(room, ME), advice = adviceFor(room, ME);
@@ -131,6 +131,7 @@ export function SoloBossEnd({ room, best, onAgain, onRetry, onNewTopic, onHome }
           </div>
         </div>
       </div>
+      {review}
     </Frame>
   );
 }

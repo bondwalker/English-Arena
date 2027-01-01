@@ -9,6 +9,8 @@ import { QUESTION_BANK } from "../data/questions.js";
 import { SOLO_SECTIONS, cleanLabel, savedTopics } from "../lib/topics.js";
 import { TopicSections, ChosenTopic } from "./TopicSections.jsx";
 import { checkAnswer, reviewPrompt, reviewAnswer, rearrangeAnswer, storyInOrder, correctedSentence, typesForMode, stressBreakdown, ordinal, shuffle, themeFor, hasQuestionsFor } from "../lib/utils.js";
+import { PictureMatch, PictureReview } from "./Picture.jsx";
+import { PICTURE_MODES, isPicture, pictureRound } from "../lib/pictures.js";
 import { readFaves, writeFaves, readSoloBest, writeSoloBest } from "../lib/storage.js";
 
 export default function SoloView({ onBack }) {
@@ -47,6 +49,10 @@ export default function SoloView({ onBack }) {
   const [guessed, setGuessed]         = useState([]);
 
   const q = questions[qIndex] || null;
+  // Picture Vocabulary: every word in the level, and its own ways to play
+  const pictureTopic = gameType !== "stress_battle" && !!QUESTION_BANK[selectedTopic]?.picture;
+  const matching = pictureTopic && gameType === "picture_match";
+  const bossOn = playBoss && !matching;
   const topicName = QUESTION_BANK[selectedTopic]?.label || (gameType === "stress_battle" ? QUESTION_BANK.stress_battle.label : "");
 
   const resetAnswer = () => {
@@ -86,17 +92,18 @@ export default function SoloView({ onBack }) {
     // Stress Battle draws from the full dedicated word bank — no topic needed
     const pool = stress
       ? QUESTION_BANK.stress_battle.questions
+      : pictureTopic ? pictureRound(selectedTopic, matching ? "picture_choose" : gameType)
       : gameType === "mixed" ? bank : bank.filter(q => typesForMode(gameType).includes(q.type));
     if (!pool.length) return;
-    const picked = shuffle(pool).slice(0, Math.min(qCount, pool.length));
+    const picked = pictureTopic ? pool : shuffle(pool).slice(0, Math.min(qCount, pool.length));
     setQuestions(picked);
-    setBattle(playBoss ? newBattle(picked, topicName) : null);
+    setBattle(bossOn ? newBattle(picked, topicName) : null);
     resetAnswer();
     setQIndex(0);
     setResults([]);
     setStreak(0);
     setBestStreak(0);
-    setPhase(selectedTopic && QUESTION_BANK[selectedTopic]?.intro ? "intro" : playBoss ? "bossintro" : "question");
+    setPhase(selectedTopic && QUESTION_BANK[selectedTopic]?.intro ? "intro" : bossOn ? "bossintro" : "question");
   };
 
   const retryMissed = () => {
@@ -174,7 +181,7 @@ export default function SoloView({ onBack }) {
                   <button
                     className={"solo-topic"+(sel?" sel":"")}
                     style={{"--acc":th.accent}}
-                    onClick={() => { setSelectedTopic(key); if (!hasQuestionsFor(QUESTION_BANK[key].questions, gameType)) setGameType("mixed"); }}>
+                    onClick={() => { setSelectedTopic(key); if (QUESTION_BANK[key].picture) setGameType("picture_match"); else if (!hasQuestionsFor(QUESTION_BANK[key].questions, gameType)) setGameType("mixed"); }}>
                     <span className="solo-topic-ico">{th.emoji}</span>
                     <span style={{flex:1}}>{(!full && short) || cleanLabel(label)}</span></button>
                   <button onClick={(e) => { e.stopPropagation(); toggleFave(key); }} title={faves.includes(key)?"Remove from saved":"Save topic"} style={{position:"absolute",right:"0.3rem",top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:"0.85rem",color:faves.includes(key)?"var(--sun)":"var(--muted)",padding:"0.1rem",lineHeight:1}}>{faves.includes(key)?"★":"☆"}</button>
@@ -190,7 +197,8 @@ export default function SoloView({ onBack }) {
         {!stressMode && <>
         <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>Question type</div>
         <div className="flex wrap gap-1" style={{marginBottom:"1.2rem"}}>
-          {[["mixed","Mixed","var(--sun)"],["multiple_choice","Multiple Choice","var(--tomato)"],["true_false","True / False","var(--leaf)"],["error_spotter","Find the Mistake","var(--cobalt)"],["rearrange","Word Order","var(--plum)"],["story_builder","Story Builder","var(--aqua)"],["word_match","Word Match","var(--sun)"],["odd_one_out","Odd One Out","var(--tomato)"],["hangman","Hangman","var(--cobalt)"]].map(([v,l,acc]) => (
+          {pictureTopic ? [{v:"picture_match",label:"Match the photo"},...PICTURE_MODES].map(({v,label}) => <button key={v} className={"qchip"+(gameType===v?" sel":"")} style={{"--acc":"var(--sun)"}} onClick={() => setGameType(v)}><span className="qchip-dot"/>{label}</button>)
+          : [["mixed","Mixed","var(--sun)"],["multiple_choice","Multiple Choice","var(--tomato)"],["true_false","True / False","var(--leaf)"],["error_spotter","Find the Mistake","var(--cobalt)"],["rearrange","Word Order","var(--plum)"],["story_builder","Story Builder","var(--aqua)"],["word_match","Word Match","var(--sun)"],["odd_one_out","Odd One Out","var(--tomato)"],["hangman","Hangman","var(--cobalt)"]].map(([v,l,acc]) => (
             (() => {
               // fade out question types the chosen topic has no questions for
               const off = !!selectedTopic && !hasQuestionsFor(QUESTION_BANK[selectedTopic].questions, v);
@@ -200,6 +208,8 @@ export default function SoloView({ onBack }) {
         </div>
         </>}
 
+        {pictureTopic && <p style={{color:"var(--ink-soft)",marginBottom:"1.2rem"}}>You practise all {QUESTION_BANK[selectedTopic].questions.length / 3} words in this level.</p>}
+        {!pictureTopic && <>
         <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>Number of questions</div>
         <div className="flex gap-1 mb-1">
           {[5,8,10,12,15].map(n => (
@@ -217,6 +227,8 @@ export default function SoloView({ onBack }) {
             : <p style={{fontSize:"0.75rem",color:"var(--muted)",marginBottom:"1rem",marginTop:"0.3rem"}}>{actual} questions ready</p>;
         })()}
         {!selectedTopic && !stressMode && <div style={{marginBottom:"1rem"}}/>}
+        </>}
+        {!matching && <>
         <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700,marginBottom:"0.4rem"}}>How do you want to play?</div>
         <div className="flex gap-1" style={{marginBottom:"1.2rem"}}>
           {[[false,"Quiz","Answer and learn"],[true,"Boss Battle","Bet and beat the goblin"]].map(([v,l,d]) => (
@@ -226,8 +238,9 @@ export default function SoloView({ onBack }) {
             </button>
           ))}
         </div>
+        </>}
         {!stressMode && <ChosenTopic topic={selectedTopic} />}
-        <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>{playBoss ? "Fight the goblin →" : "Start Practising →"}</button>
+        <button className="btn btn-teal btn-full" disabled={!selectedTopic && !stressMode} onClick={loadQuestions}>{bossOn ? "Fight the goblin →" : "Start Practising →"}</button>
         </div>
         </div>
       </div>
@@ -266,6 +279,12 @@ export default function SoloView({ onBack }) {
     );
   }
 
+  // ── MATCH THE PHOTO ─────────────────────────────────────────────────────────
+  if (matching && phase === "question" && questions.length) return (
+    <PictureMatch questions={questions} onExit={restart}
+      onFinish={(list) => { window.scrollTo(0, 0); setResults(list); setPhase("done"); }} />
+  );
+
   // ── BOSS BATTLE ────────────────────────────────────────────────────────────
   if (battle && phase === "bossintro") return <SoloIntro room={battle} setRoom={setBattle} onBack={restart} onStart={() => { window.scrollTo(0, 0); setPhase("question"); }} />;
   if (battle && phase === "question") return (
@@ -274,7 +293,7 @@ export default function SoloView({ onBack }) {
       onFinish={(room) => { setResults(battleResults(room)); setBestStreak(battleStreak(room)); setPhase("done"); }} />
   );
   if (battle && phase === "done") return (
-    <SoloBossEnd room={battle} onAgain={() => { window.scrollTo(0, 0); loadQuestions(); }} onRetry={() => { window.scrollTo(0, 0); retryMissed(); }} onNewTopic={restart} onHome={onBack}
+    <SoloBossEnd room={battle} review={isPicture(results[0]?.q) && <PictureReview questions={results.map(r => r.q)} missed={results.filter(r => !r.correct).map(r => r.q)} />} onAgain={() => { window.scrollTo(0, 0); loadQuestions(); }} onRetry={() => { window.scrollTo(0, 0); retryMissed(); }} onNewTopic={restart} onHome={onBack}
       best={soloBest && !soloBest.firstTime && (soloBest.newPct || soloBest.newStreak) ? <span className="bb-tag">New personal best on this topic!</span> : null} />
   );
 
@@ -342,15 +361,16 @@ export default function SoloView({ onBack }) {
         <StudyNext style={{ marginBottom: "1.4rem" }}
           advice={advice} />
 
+        {isPicture(results[0]?.q) && <PictureReview questions={results.map(r => r.q)} missed={results.filter(r => !r.correct).map(r => r.q)} />}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.6rem",marginBottom:"0.5rem",flexWrap:"wrap"}}>
-          <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700}}>Your questions & answers</div>
+          <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700}}>{isPicture(results[0]?.q) ? "Save your words" : "Your questions & answers"}</div>
           <div className="flex gap-1">
             <button className="btn btn-sm btn-ghost" onClick={() => navigator.clipboard?.writeText(summary)}>📋 Copy</button>
             <button className="btn btn-sm btn-gold" style={{color:"var(--on-light)",borderColor:"var(--on-light)"}} onClick={downloadSummary}>⬇ Download</button>
           </div>
         </div>
         <div style={{marginBottom:"1.2rem"}}>
-          {results.map((r, i) => (
+          {!isPicture(results[0]?.q) && results.map((r, i) => (
             <div key={i} style={{display:"flex",gap:"0.6rem",alignItems:"flex-start",padding:"0.5rem 0",borderBottom:"1px solid var(--line)"}}>
               <div style={{width:20,height:20,borderRadius:"50%",background:r.correct?"rgba(122,220,90,0.2)":"rgba(255,92,66,0.2)",border:`1.5px solid ${r.correct?"var(--leaf)":"var(--tomato)"}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,marginTop:"0.1rem"}}>
                 <SAIcon name={r.correct?"bolt":"skip"} size={10} color={r.correct?"var(--leaf)":"var(--tomato)"} />
@@ -409,6 +429,7 @@ export default function SoloView({ onBack }) {
             {q.type==="word_match" && Array.isArray(q.pairs) && <div style={{width:"100%",display:"flex",flexDirection:"column",gap:"0.4rem"}}>{q.pairs.slice(0,2).map((p,i)=>(<div key={i} style={{fontSize:"1rem",lineHeight:1.35,textAlign:"left"}}><strong style={{color:"var(--sun)"}}>{p.word}</strong> <span style={{color:"var(--ink-soft)"}}>— {p.meaning}</span></div>))}</div>}
             {!isCorrect && !["error_spotter","word_match","story_builder","stress_battle","hangman"].includes(q.type) && <div style={{fontSize:"1.2rem",color:"var(--ink)",lineHeight:1.4,textAlign:"center"}}>Answer: <strong style={{color:"var(--sun)",fontSize:"1.5rem"}}>{q.type==="rearrange" ? rearrangeAnswer(q) : q.answer}</strong></div>}
             {!isCorrect && q.type==="story_builder" && <div style={{fontSize:"1.1rem",color:"var(--ink)",textAlign:"left",lineHeight:1.45,maxWidth:640,margin:"0 auto"}}><div style={{textAlign:"center",marginBottom:"0.3rem"}}>Answer:</div>{storyInOrder(q).map((s,i) => <div key={i} style={{color:"var(--sun)",fontWeight:600}}>{s}</div>)}</div>}
+            {isPicture(q) && <div style={{fontSize:"1.1rem",color:"var(--ink)",textAlign:"center"}}>{q.def}</div>}
             {q.explanation && q.type!=="hangman" && <div style={{fontSize:"1.05rem",color:"var(--ink-soft)",marginTop:"0.2rem",lineHeight:1.55,textAlign:"center",maxWidth:"36ch"}}>{q.explanation}</div>}
           </div>
         </div>

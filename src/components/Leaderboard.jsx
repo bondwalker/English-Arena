@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, Confetti } from "./ui.jsx";
 import { TEAMS, getTeamScores, reviewPrompt, reviewAnswer, computeAwards } from "../lib/utils.js";
 import { TeamIcon } from "./ui.jsx";
+import { PictureReview } from "./Picture.jsx";
+import { isPicture } from "../lib/pictures.js";
 import { StudyNext, Mistakes, adviceFor, hasSummary, wrongQuestions } from "./Study.jsx";
 
 // ─── Leaderboard (host view) ──────────────────────────────────────────────────
@@ -251,6 +253,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
         )}
         <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Fancy a rematch to settle it?` : won ? `Top of the class, ${name}. Want to defend your crown?` : `Nice game, ${name}. Ready for a rematch?`}</p>
         <button className="btn btn-coral btn-full" style={{ fontSize: "1.05rem", padding: "1rem", maxWidth: 360, margin: "0 auto" }} onClick={() => window.location.assign(window.location.pathname)}>Play again</button>
+        {isPicture(room.questions?.[0]) && <PictureReview questions={room.questions} missed={wrongQuestions(room, name)} />}
         {reviewSection}
       </div>
     );

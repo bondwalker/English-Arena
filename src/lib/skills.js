@@ -128,6 +128,7 @@ const prepPair = BOTH("in on at to for of with by from about into onto");
 export function skillOf(q, topic = "") {
   if (q.skill && SKILLS[q.skill]) return q.skill;
   if (q.type === "song_words") return null;
+  if (String(q.type).startsWith("picture_")) return "vocab";
   if (q.type === "stress_battle") return "stress";
   if (q.type === "story_builder") return "organising";
   const byTopic = TOPICS.find(([re]) => re.test(topic));

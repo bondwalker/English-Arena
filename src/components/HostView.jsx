@@ -10,6 +10,8 @@ import { QUESTION_BANK } from "../data/questions.js";
 import { TOPIC_SECTIONS, cleanLabel } from "../lib/topics.js";
 import { TopicSections, ChosenTopic } from "./TopicSections.jsx";
 import { TEAMS, GAME_MODES, OPT_ICONS, OPT_COLORS, ordinal, stressBreakdown, reviewPrompt, reviewAnswer, correctedSentence, rearrangeAnswer, mistakeHighlight, storyCardCount, storyInOrder, hasQuestionsFor, songTiles, songTally, songSections, typesForMode, checkAnswer, getTimeLimit, getTeamScores, defaultRoom, shuffle, themeFor, spotOptions } from "../lib/utils.js";
+import { HostPicture, HostPictureReveal, PictureReview } from "./Picture.jsx";
+import { PICTURE_MODES, isPicture, pictureLabel, pictureRound, speedBonus } from "../lib/pictures.js";
 import { db, ref, set, onValue } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
 
@@ -71,7 +73,7 @@ function HostReveal({ q, answers, players, onNext, nextLabel, onReplay, warmup, 
         <div style={{ display: "flex", justifyContent: "center", marginBottom: "1.4rem" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", border: "1.5px solid rgba(15,18,38,0.5)", borderRadius: 999, padding: "0.5rem 1.3rem", fontWeight: 700, fontSize: "1rem", color: "var(--on-light)" }}><span style={{ fontSize: "1.1rem" }}>{th.emoji}</span>{pill}</span>
         </div>
-        {isWordMatch ? (
+        {isPicture(q) ? <HostPictureReveal q={q} /> : isWordMatch ? (
           <div className="sa-anim-pop" style={{ display: "flex", flexDirection: "column", gap: "0.7rem", maxWidth: 900, margin: "0 auto", width: "100%" }}>
             {q.pairs.slice(0, 2).map((p, i) => (
               <div key={i} style={{ display: "flex", alignItems: "baseline", gap: "0.9rem", background: "var(--cream)", borderRadius: 14, padding: "0.85rem 1.3rem", textAlign: "left" }}>
@@ -141,7 +143,7 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
   const songKey = q.type === "song_words" ? songSections(q).map(sec => sec.verse + ":" + (sec.real || []).join("|")).join("¦") : "";
   const songGrids = useMemo(() => songSections(q).map(sec => shuffle(songTiles(sec))), [songKey]);
   const shuffledRearrange = useMemo(() => q.type === "rearrange" ? shuffle((q.answer || "").replace(/[.?!]+$/, "").split(/\s+/).filter(Boolean)) : [], [q.question]);
-  const typeColors = { multiple_choice: "var(--tomato)", true_false: "var(--leaf)", error_spotter: "var(--tomato)", hangman: "var(--cobalt)", rearrange: "var(--sun)", story_builder: "var(--plum)", fill_idiom: "var(--sun)", word_match: "var(--aqua)", odd_one_out: "var(--tomato)", stress_battle: "var(--cobalt)" };
+  const typeColors = { multiple_choice: "var(--tomato)", true_false: "var(--leaf)", error_spotter: "var(--tomato)", hangman: "var(--cobalt)", rearrange: "var(--sun)", story_builder: "var(--plum)", fill_idiom: "var(--sun)", word_match: "var(--aqua)", odd_one_out: "var(--tomato)", stress_battle: "var(--cobalt)", picture_choose: "var(--leaf)", picture_find: "var(--cobalt)", picture_type: "var(--plum)" };
   const tc = typeColors[q.type] || "var(--tomato)";
   const isSong = q.type === "song_words"; // songs have no timer: the teacher reveals at the end of the song
   const urgent = !isSong && timeLeft <= 5 && !paused;
@@ -205,7 +207,7 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
         <div className="flex gap-2 items-center">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 14px 5px 8px", background: tc, color: "var(--on-dark)", borderRadius: 999, fontSize: 13, fontWeight: 700 }}>
             <SAIcon name={q.type === "spot_sentence" ? "error_spotter" : q.type} size={14} color="var(--on-dark)" />
-            <span>{({ error_spotter: "find the mistake", spot_sentence: "find the mistake" }[q.type]) || q.type.replace(/_/g, " ")}</span>
+            <span>{({ error_spotter: "find the mistake", spot_sentence: "find the mistake" }[q.type]) || pictureLabel(isPicture(q) ? q.type : "") || q.type.replace(/_/g, " ")}</span>
           </div>
           {topic && <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.08em", color: th.accent, textTransform: "uppercase", fontWeight: 700 }}><span style={{ fontSize: "1rem" }}>{th.emoji}</span>{topic}</span>}
           {q._warmup && <span className="badge" style={{ background: "rgba(255,206,71,0.15)", color: "var(--sun)", border: "1px solid rgba(255,206,71,0.3)" }}>WARM UP</span>}
@@ -228,6 +230,7 @@ function HostQuestion({ q, timeLeft, answers, players, qIndex, total, mode, team
       {q.passage && <p style={{ fontFamily: "'DM Sans',sans-serif", fontSize: "clamp(1.15rem,1.8vw,1.5rem)", lineHeight: 1.5, color: "var(--ink)", background: "var(--paper)", borderLeft: "4px solid var(--cobalt)", borderRadius: 10, padding: "0.8rem 1rem", marginBottom: "1.2rem" }}>{q.passage}</p>}
       {q.note && <p style={{ fontSize: "0.85rem", color: "var(--muted)", margin: "-0.6rem 0 1rem" }}>{q.note}</p>}
 
+      {isPicture(q) && <HostPicture q={q} />}
       {q.type === "rearrange" && (
         <div style={{ maxWidth: 620, margin: "0 auto" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -513,7 +516,8 @@ export default function HostView({ onBack }) {
     if (!pool.length) { setError("No questions of that type for this topic."); return; }
     // A song plays verse by verse, so keep every verse in order
     const isSong = !!QUESTION_BANK[selectedTopic]?.song;
-    const qs = isSong ? pool : shuffle(pool).slice(0, Math.min(qCount, pool.length));
+    // Picture Vocabulary always uses every word in the level once
+    const qs = QUESTION_BANK[selectedTopic]?.picture && gameType !== "stress_battle" ? pictureRound(selectedTopic, gameType) : isSong ? pool : shuffle(pool).slice(0, Math.min(qCount, pool.length));
     setError("");
     const topicLabel = selectedTopic ? (QUESTION_BANK[selectedTopic]?.label ?? "Stress Battle") : "⚡ Stress Battle";
     upd(prev => ({ ...prev, questions: qs, topic: topicLabel, gameType, phase: "lobby" }));
@@ -537,7 +541,7 @@ export default function HostView({ onBack }) {
       let qs = prev.questions;
       let warmupCount = 0;
       if (prev.warmup && !isBoss(prev) && selectedTopic && // Boss Battle opens with the goblin, not a warm-up
-          QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song) {
+          QUESTION_BANK[selectedTopic] && !QUESTION_BANK[selectedTopic].song && !isPicture(prev.questions[0])) {
         const bank = QUESTION_BANK[selectedTopic].questions;
         const fastPool = bank.filter(q => ["multiple_choice", "true_false"].includes(q.type));
         // Warm-up mirrors the chosen mode so it feels consistent (e.g. Hangman → Hangman),
@@ -593,7 +597,7 @@ export default function HostView({ onBack }) {
           const bonus = correct && (players[name].streak || 0) >= 1 ? 250 : 0;
           const newStreak = correct ? (players[name].streak || 0) + 1 : 0;
           // Song Words scores each tapped word (+100 real, -50 fake) instead of a fixed 1000
-          const points = q.type === "song_words" ? songTally(q, val).points : (correct ? 1000 + bonus : 0);
+          const points = q.type === "song_words" ? songTally(q, val).points : (correct ? 1000 + bonus + speedBonus(q, ans?.left) : 0);
           players[name] = {
             ...players[name],
             score: (players[name].score || 0) + points,
@@ -724,12 +728,16 @@ export default function HostView({ onBack }) {
         const stressMode = gameType === "stress_battle";
         const pickTopic = (key) => {
           setSelectedTopic(key);
+          if (QUESTION_BANK[key].picture) { if (!gameType.startsWith("picture_")) setGameType("picture_choose"); return; }
           // Stress Battle, or a question type this topic doesn't have, falls back to Mixed
           if (gameType === "stress_battle" || !hasQuestionsFor(QUESTION_BANK[key].questions, gameType)) setGameType("mixed");
         };
         const topicBank = selectedTopic ? QUESTION_BANK[selectedTopic]?.questions : null;
         // a song always plays every verse in order, so Rounds and Warm-up don't apply
         const songPicked = !!QUESTION_BANK[selectedTopic]?.song;
+        // a picture level always uses every word once
+        const picturePicked = !stressMode && !!QUESTION_BANK[selectedTopic]?.picture;
+        const rounds = picturePicked ? topicBank.length / 3 : qCount;
         const topicBtn = ([key, { label, short }]) => {
           const dis = noSB.has(key);
           const sel = selectedTopic === key;
@@ -767,7 +775,7 @@ export default function HostView({ onBack }) {
               <div style={{ border: "1.5px solid var(--line)", borderRadius: 18, padding: "1.2rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "1rem" }}>
                   <h2 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.8rem" }}>Pick a game</h2>
-                  <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.1em", color: "var(--muted)" }}>{songPicked ? `${songSections(topicBank[0]).length} SECTIONS` : `${qCount} ROUNDS`}</span>
+                  <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.1em", color: "var(--muted)" }}>{songPicked ? `${songSections(topicBank[0]).length} SECTIONS` : `${rounds} ROUNDS`}</span>
                 </div>
                 {/* Stress Battle — game mode */}
                 <button className={"topic-sec-head stress-btn" + (stressMode ? " on" : "")} aria-pressed={stressMode} onClick={() => { setGameType(stressMode ? "mixed" : "stress_battle"); if (stressMode && selectedTopic === "stress_battle") setSelectedTopic(""); }}>
@@ -806,10 +814,10 @@ export default function HostView({ onBack }) {
                 <div>
                   <span className="label">Question type</span>
                   <select className="select" value={stressMode ? "mixed" : gameType} onChange={e => setGameType(e.target.value)} disabled={stressMode}>
-                    {GAME_MODES.filter(g => g.v !== "stress_battle").map(g => <option key={g.v} value={g.v} disabled={!!topicBank && !hasQuestionsFor(topicBank, g.v)}>{g.label} — {g.desc}</option>)}
+                    {picturePicked ? PICTURE_MODES.map(g => <option key={g.v} value={g.v}>{g.label} — {g.desc}</option>) : GAME_MODES.filter(g => g.v !== "stress_battle").map(g => <option key={g.v} value={g.v} disabled={!!topicBank && !hasQuestionsFor(topicBank, g.v)}>{g.label} — {g.desc}</option>)}
                   </select>
                 </div>
-                {!songPicked && <div className="flex gap-2">
+                {!songPicked && !picturePicked && <div className="flex gap-2">
                   <div style={{ flex: 1 }}>
                     <span className="label">Rounds</span>
                     <select className="select" value={qCount} onChange={e => setQCount(+e.target.value)}>
@@ -835,6 +843,8 @@ export default function HostView({ onBack }) {
 
                 {songPicked ? (
                   <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>🎵 Play the song on your device. Students scroll down the page as the song plays. Press <strong>Reveal</strong> at the end of the song.</p>
+                ) : picturePicked ? (
+                  <p style={{ fontSize: "0.95rem", color: "var(--ink-soft)", lineHeight: 1.45 }}>The whole photo is on your screen. Students see a close-up on their phones. Fast answers score more points.</p>
                 ) : room.mode !== "boss" && <label style={{ fontSize: "0.85rem", color: "var(--ink-soft)", cursor: "pointer", display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <input type="checkbox" checked={room.warmup} onChange={e => upd(p => ({ ...p, warmup: e.target.checked }))} style={{ accentColor: "var(--sun)", cursor: "pointer" }} />
                   Warm-up round (3 quick questions)
@@ -843,7 +853,7 @@ export default function HostView({ onBack }) {
                 {error && <p className="text-coral" style={{ fontSize: "0.85rem" }}>{error}</p>}
                 {!stressMode && <ChosenTopic topic={selectedTopic} />}
                 <button className="btn btn-coral btn-full" disabled={!canStart} onClick={startNow} style={{ fontSize: "1.1rem", padding: "1.1rem", opacity: canStart ? 1 : 0.5 }}>
-                  ▶ Start the game — {songPicked ? `whole song (${songSections(topicBank[0]).length} sections)` : `${qCount} questions`}
+                  ▶ Start the game — {songPicked ? `whole song (${songSections(topicBank[0]).length} sections)` : `${rounds} questions`}
                 </button>
               </div>
             </div>
@@ -913,6 +923,7 @@ export default function HostView({ onBack }) {
           )}
           {room.phase === "end" && (
             <>
+              {isPicture(room.questions[0]) && <PictureReview questions={room.questions} title="Review the words" />}
               {!isBoss(room) && <button className="btn btn-ghost btn-full mt-3" onClick={() => setShowReview(v => !v)}>
                 📚 {showReview ? "Hide" : "Review"} Questions
               </button>}
