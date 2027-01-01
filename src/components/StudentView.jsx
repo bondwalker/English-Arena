@@ -8,6 +8,8 @@ import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
+import { CloseUp, PictureStyle, PictureReview } from "./Picture.jsx";
+import { isPicture, pictureLabel, speedBonus } from "../lib/pictures.js";
 import { StressDots } from "./ui.jsx";
 
 export default function StudentView({ onBack, initialCode = "" }) {
@@ -95,8 +97,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
     const boss = isBoss(room) && !room?.currentQ?._warmup;
     if (boss && !bet) return;
     setMyAnswer(ans);
-    const entry = { v: ans, ts: Date.now(), ...(boss ? { bet } : {}) };
-    if (boss) sentRef.current = { entry, qIndex: room.qIndex };
+    const entry = { v: ans, ts: Date.now(), ...(isPicture(room?.currentQ) ? { left: room.timeLeft } : {}), ...(boss ? { bet } : {}) };
+    if (boss || isPicture(room?.currentQ)) sentRef.current = { entry, qIndex: room.qIndex };
     if (db && room?.code) {
       set(ref(db, `rooms/${room.code}/answers/${name}`), entry).catch(() => {});
       return;
@@ -105,11 +107,11 @@ export default function StudentView({ onBack, initialCode = "" }) {
     if (s) write({ ...s, answers: { ...(s.answers || {}), [name]: entry } });
   };
 
-  // Boss Battle: the teacher's screen saves the room every second, and once in a while that can wipe
+  // Boss Battle and Picture Vocabulary: the teacher's screen saves the room every second, and once in a while that can wipe
   // an answer that arrives at the same moment. If ours has gone missing, send it once more.
   useEffect(() => {
     const sent = sentRef.current;
-    if (!db || !isBoss(room) || room.phase !== "question" || myAnswer === null || !sent) return;
+    if (!db || !(isBoss(room) || isPicture(room?.currentQ)) || room.phase !== "question" || myAnswer === null || !sent) return;
     if (sent.again || sent.qIndex !== room.qIndex || room.answers?.[name]) return;
     const t = setTimeout(() => {
       sent.again = true;
@@ -229,7 +231,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (
-        <PhoneBossEnd room={room} name={name} />
+        <><PhoneBossEnd room={room} name={name} />{isPicture(room.questions?.[0]) && <PictureReview questions={room.questions} missed={(myData.wrong || []).map(i => room.questions[i])} />}</>
       ) : phase === "leaderboard" || phase === "end" ? (
         <StudentLeaderboard room={room} name={name} showReview={showReview} setShowReview={setShowReview} />
       ) : phase === "warmup_done" ? (
@@ -245,7 +247,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
             const total = getTimeLimit(q);
             const isSong = q.type === "song_words";
             const urgent = !isSong && room.timeLeft <= 5 && !room.paused;
-            const typeLabel = q.type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+            const typeLabel = isPicture(q) ? pictureLabel(q.type) : q.type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
             const mult = (myData.streak || 0) >= 1 ? (myData.streak || 0) >= 2 ? 2 : 1 : 0;
             return (
               <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", background: "var(--paper)", border: "1.5px solid var(--line)", borderRadius: 14, padding: "0.5rem", marginBottom: "1rem" }}>
@@ -287,8 +289,9 @@ export default function StudentView({ onBack, initialCode = "" }) {
         const accent = win ? "var(--leaf)" : "var(--tomato)";
         const headline = isSong ? (wasCorrect ? "Perfect!" : tally.points > 0 ? "Nice listening!" : "Keep listening!")
           : !answered ? "Time's up!" : wasCorrect ? "Correct!" : "Missed!";
+        const gained = wasCorrect && isPicture(q) ? 1000 + (streak >= 1 ? 250 : 0) + speedBonus(q, room.answers?.[name]?.left) : 0;
         const sub = boss ? phoneHit(room, name, win, answered) : isSong ? `+${tally.points} points · ${tally.real} of ${tally.totalReal} real words, ${tally.fake} fake`
-          : !answered ? "No answer this round." : wasCorrect ? `+${(streak >= 2 ? 1250 : 1000).toLocaleString()} points${streak >= 2 ? " · on a streak!" : ""}` : "Streak ended.";
+          : !answered ? "No answer this round." : gained ? `+${gained.toLocaleString()} points` : wasCorrect ? `+${(streak >= 2 ? 1250 : 1000).toLocaleString()} points${streak >= 2 ? " · on a streak!" : ""}` : "Streak ended.";
         const ansText = q ? (
           q.type === "word_match" ? "Match all pairs correctly"
             : q.type === "error_spotter" ? correctedSentence(q)
@@ -299,7 +302,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
                         : q.answer
         ) : "";
         return (
-          <div style={{ position: "fixed", inset: 0, background: bg, zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem 1.4rem", overflowY: "auto", textAlign: "center", gap: "0.5rem" }}>
+          <div style={{ position: "fixed", inset: 0, background: bg, zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", padding: "2rem 1.4rem", overflowY: "auto", textAlign: "center", gap: "0.5rem" }}>
             {boss ? <div className={win ? "sa-anim-pop" : "sa-anim-float"}><SAIcon name={win ? "sparkle" : "hourglass"} size={54} color={fg} /></div>
               : <div className="sa-anim-pop" style={{ background: "#fff5df", borderRadius: "50%", padding: 14, flexShrink: 0 }}><SABlob players={room?.players} name={name} mood={win ? "celebrating" : answered ? "disappointed" : "confused"} size={112} /></div>}
             <h1 className="sa-anim-pop" style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontStyle: "italic", fontSize: "3rem", color: fg, lineHeight: 1, margin: "0.4rem 0 0.2rem" }}>{headline}</h1>
@@ -308,7 +311,13 @@ export default function StudentView({ onBack, initialCode = "" }) {
               <div style={{ width: "100%", maxWidth: 340 }}>
                 <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.18em", color: "rgba(15,18,38,0.6)", marginBottom: "0.6rem" }}>CORRECT ANSWER</div>
                 <div style={{ background: "var(--cream)", borderRadius: 16, padding: "1.3rem 1.2rem", boxShadow: "0 0 0 3px rgba(253,243,221,0.35)" }}>
-                  {isSong ? (
+                  {isPicture(q) ? (
+                    <div><PictureStyle />
+                      <div style={{ height: 150 }}><CloseUp q={q} alt={q.answer} /></div>
+                      <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.7rem", color: "var(--sun)", lineHeight: 1.2, margin: "0.5rem 0 0.2rem" }}>{q.answer}</div>
+                      <p style={{ fontSize: "1rem", lineHeight: 1.4 }}>{q.def}</p>
+                    </div>
+                  ) : isSong ? (
                     // each section: green = heard it, grey = missed it, red crossed out = tapped a fake
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.8rem", textAlign: "left", maxHeight: "42vh", overflowY: "auto" }}>
                       {songSections(q).map((sec, si) => {
@@ -359,7 +368,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
             )}
             <div style={{ marginTop: "1.6rem", background: "var(--cream)", borderRadius: 16, padding: "0.9rem 2rem", minWidth: 200, boxShadow: "0 0 0 3px rgba(253,243,221,0.35)" }}>
               <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.62rem", letterSpacing: "0.14em", color: accent, textTransform: "uppercase", marginBottom: "0.15rem" }}>{boss ? "Your damage" : "Your score"}</div>
-              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : boss && win ? myScore + hitFor(room, name) : myScore).toLocaleString()}</div>
+              <div style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "2.4rem", color: accent, lineHeight: 1 }}>{(isSong ? myScore + tally.points : boss && win ? myScore + hitFor(room, name) : myScore + (boss ? 0 : gained)).toLocaleString()}</div>
             </div>
           </div>
         );

@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { StressDots, WoodenTile, Waveform, RedInkUnderline, MatchConnector } from "./ui.jsx";
+import { PictureAnswer } from "./Picture.jsx";
+import { isPicture } from "../lib/pictures.js";
 import { readFont, writeFont } from "../lib/storage.js";
 import { OPT_COLORS, ordinal, shuffle, spotOptions, storyCardCount, songTiles, songSections, songTapKey } from "../lib/utils.js";
 
@@ -85,6 +87,7 @@ export function StudentAnswer({ q, myAnswer, onAnswer, rearranged, setRearranged
       {betPanel}
       {/* Boss Battle: the answers wait until a bet is made */}
       <div ref={el => { if (el) el.inert = locked; }} style={{ display: "flex", flexDirection: "column", ...(answered ? {} : { flex: 1, minHeight: 0 }), opacity: locked ? 0.35 : 1, transition: "opacity 0.2s" }}>
+      {isPicture(q) && <PictureAnswer q={q} myAnswer={myAnswer} onAnswer={onAnswer} />}
       {q.type === "multiple_choice" && q.options && (
         <div className="opt-grid" style={{ flex: 1, gridAutoRows: "1fr" }}>
           {q.options.map((opt, i) => (

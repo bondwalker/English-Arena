@@ -62,6 +62,7 @@ export const TOPIC_THEME = {
   paragraphs:            { accent: "var(--sun)",    emoji: "🧩", label: "Paragraphs" },
   paraphrasing:          { accent: "var(--cobalt)", emoji: "🔄", label: "Paraphrasing" },
   topic_sentences:       { accent: "var(--aqua)",   emoji: "🔑", label: "Topic Sentences" },
+  pic_kitchen_1:         { accent: "var(--leaf)",   emoji: "🥄", label: "Kitchen 1: Cooking Utensils" },
   song_waltzing_matilda: { accent: "var(--sun)",    emoji: "🎵", label: "Waltzing Matilda — Banjo Paterson" },
   song_fix_you:          { accent: "var(--cobalt)", emoji: "🎵", label: "Fix You — Coldplay" },
   song_pretty_amazing_grace: { accent: "var(--plum)", emoji: "🎵", label: "Pretty Amazing Grace — Neil Diamond" },
@@ -144,7 +145,8 @@ export const correctedSentence = (q) => {
 
 // Review/summary line for a question — the prompt shown as the title
 export const reviewPrompt = (q) =>
-  q.type === "stress_battle" ? q.word
+  String(q.type).startsWith("picture_") ? q.def
+    : q.type === "stress_battle" ? q.word
     : q.type === "song_words" ? "Song: tap the words you hear"
     : q.type === "hangman" ? (q.hint || "Guess the word")
       : `${q.question}${q.passage ? " " + q.passage : ""}${q.sentence ? " " + q.sentence : ""}`;
@@ -264,6 +266,10 @@ export function checkAnswer(given, q) {
   if (given === null || given === undefined) return false;
   if (q.type === "song_words") { const t = songTally(q, given); return t.real === t.totalReal && t.fake === 0; }
   const n = s => String(s).toLowerCase().trim().replace(/[.,!?'"]/g, "");
+  if (q.type === "picture_type") { // capitals, spaces and hyphens don't matter
+    const letters = s => String(s).toLowerCase().replace(/[^a-z]/g, "");
+    return (q.accept || [q.answer]).some(w => letters(w) === letters(given));
+  }
   if (q.type === "word_match") return given === "match_all_correct";
   if (q.type === "story_builder") {
     const count = storyCardCount(q);
