@@ -1,6 +1,6 @@
 // Picture Vocabulary screens: the photo, the close-ups, the phone answers,
 // the "Match the photo" game for solo practice, and the review at the end.
-import { useState, useEffect, useRef, useId } from "react";
+import { Fragment, useState, useEffect, useRef, useId } from "react";
 import { PICTURE_LEVELS } from "../data/pictures.js";
 import { pictureWord, wordHint } from "../lib/pictures.js";
 import { OPT_COLORS, OPT_ICONS, shuffle } from "../lib/utils.js";
@@ -19,6 +19,7 @@ const css = `
   .pv-choose{display:grid;grid-template-columns:2fr 3fr;gap:.7rem}
   .pv-choose .pv-frame{height:min(50svh,22rem)}
   .pv-choose .pv-opts{display:grid;gap:.6rem}
+  .pv-choose.wide{grid-template-columns:1fr}.pv-choose.wide .pv-frame{height:min(25svh,15rem)}.pv-choose.wide .pv-opts{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(min(11svh,5.5rem),auto)}
   .pv-opt{display:flex;align-items:center;gap:.6rem;min-width:0;border:2.5px solid var(--c);border-radius:14px;background:var(--paper);color:var(--ink);padding:.5rem .6rem;font:700 1.15rem/1.2 'DM Sans',sans-serif;text-align:left;cursor:pointer}
   .pv-find{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
   .pv-find button{position:relative;height:min(25svh,13rem);border:4px solid var(--c);border-radius:18px;background:#fff5df;padding:8px;cursor:pointer}
@@ -37,14 +38,16 @@ const css = `
   .pv-scroll{overflow-x:auto;border-radius:18px;-webkit-overflow-scrolling:touch}
   .pv-photo{position:relative;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
   .pv-photo img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
-  .pv-spot{position:absolute;border:4px solid transparent;border-radius:16px;background:none;padding:0;cursor:pointer}
-  .pv-spot i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
+  .pv-stick{position:sticky;top:0;z-index:5;background:var(--cream);display:grid;gap:.75rem;padding:.3rem 0;min-width:0}
+  .pv-spot{position:absolute;transform:translate(-50%,-50%);border:4px solid transparent;border-radius:16px;background:none;padding:0;cursor:pointer}
+  .pv-mark{position:absolute;z-index:99;pointer-events:none}
+  .pv-mark i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
   .pv-spot[aria-pressed=true]{border-color:#ffce47;background:rgba(255,206,71,.28)}
   .pv-spot:focus-visible{outline:4px solid #14183d;outline-offset:2px}
   .pv-spot.done{cursor:default}
-  .pv-spot.done i{width:30px;height:30px;background:#7adc5a;display:grid;place-items:center;font:900 15px/1 'DM Sans',sans-serif;color:#14183d;font-style:normal}
-  .pv-spot b{display:none;position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
-  @container (min-width:900px){.pv-spot.done b{display:block}}
+  .pv-mark.done i{width:30px;height:30px;background:#7adc5a;display:grid;place-items:center;font:900 15px/1 'DM Sans',sans-serif;color:#14183d;font-style:normal}
+  .pv-mark b{display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
+  @container (min-width:900px){.pv-mark.done b{display:block}}
   .pv-spot.flash{border-color:#ff3d8f;animation:pvFlash .6s 5}
   @keyframes pvFlash{50%{background:rgba(255,61,143,.45)}}
   .pv-say{min-height:3.1em;display:flex;align-items:center;border-radius:14px;padding:.55rem .9rem;background:var(--paper);line-height:1.35;font-size:1rem}
@@ -69,15 +72,23 @@ export const PictureStyle = () => <style>{css}</style>;
 
 const useClip = () => "pv" + useId().replace(/[^a-z0-9]/gi, "");
 
-// One thing cut out of the big photo
+const rect = ([x, y, w, h], r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+const outline = (w) => (w.poly ? `M${w.poly.map(p => p.join(" ")).join("L")}z` : rect(w.box, Math.min(26, w.box[3] / 4)));
+const viewOf = (w) => w.view || w.box;
+
+// One thing cut out of the big photo. Some things need their neighbours in the
+// picture too (a teaspoon next to a tablespoon), so those get a yellow line around them
 export function CloseUp({ q, word = q.answer, alt = "" }) {
   const id = useClip();
   const { photo, size } = PICTURE_LEVELS[q.level];
-  const [x, y, w, h] = pictureWord(q, word).box;
+  const w = pictureWord(q, word), view = viewOf(w), frame = rect(view, 14);
   return (
-    <svg className="pv-close" viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={alt || "Picture"}>
-      <clipPath id={id}><rect x={x} y={y} width={w} height={h} rx="14" /></clipPath>
-      <image href={photo} width={size[0]} height={size[1]} clipPath={`url(#${id})`} />
+    <svg className="pv-close" viewBox={view.join(" ")} role="img" aria-label={alt || "Picture"}>
+      <clipPath id={id}><path d={frame} /></clipPath>
+      <g clipPath={`url(#${id})`}>
+        <image href={photo} width={size[0]} height={size[1]} />
+        {(w.view || w.poly) && <><path fillRule="evenodd" d={frame + outline(w)} fill="#0f1226" opacity=".5" /><path className="pv-ring" d={outline(w)} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 4 }} /></>}
+      </g>
     </svg>
   );
 }
@@ -85,8 +96,7 @@ export function CloseUp({ q, word = q.answer, alt = "" }) {
 // The whole photo. With `light`, everything goes dark except the thing we are asking about
 export function Scene({ q, light = true, style }) {
   const { photo, size: [W, H] } = PICTURE_LEVELS[q.level];
-  const [x, y, w, h] = pictureWord(q).box, r = 26;
-  const hole = `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  const hole = outline(pictureWord(q));
   return (
     <svg className="pv-scene" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The photo for this level" style={style}>
       <image href={photo} width={W} height={H} />
@@ -129,6 +139,7 @@ export function PictureAnswer({ q, myAnswer, onAnswer }) {
   const [text, setText] = useState("");
   useEffect(() => setText(""), [q.answer, q.type]);
   const answered = myAnswer !== null;
+  const [, , vw, vh] = viewOf(pictureWord(q)), wide = vw > vh * 1.35; // wide things go above the words
   const mine = (o) => (answered && myAnswer === o ? " mine" : "");
   if (q.type === "picture_find") return (
     <div className="pv-find"><PictureStyle />
@@ -150,7 +161,7 @@ export function PictureAnswer({ q, myAnswer, onAnswer }) {
     </form>
   );
   return (
-    <div className="pv-choose"><PictureStyle />
+    <div className={"pv-choose" + (wide ? " wide" : "")}><PictureStyle />
       <div className="pv-frame"><CloseUp q={q} /></div>
       <div className="pv-opts">
         {q.options.map((o, i) => (
@@ -211,24 +222,29 @@ export function PictureMatch({ questions, onFinish, onExit }) {
         <button className="btn btn-ghost btn-sm" onClick={onExit}>✕ Stop</button>
         <span>{done.length} of {questions.length} matched</span>
       </div>
+      <div className="pv-stick">
       <div className="pv-scroll" ref={scroller}>
         <div className="pv-photo" style={{ "--ratio": W / H }}>
           <img src={photo} alt="" />
           {spots.map((q, i) => {
-            const [x, y, w, h] = pictureWord(q).box, a = q.answer, ok = done.includes(a);
-            return (
-              <button key={a} className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
+            const thing = pictureWord(q), [x, y, w, h] = thing.box, a = q.answer, ok = done.includes(a);
+            const [dx, dy] = thing.dot || [x + w / 2, y + h / 2];
+            // smaller things sit on top, so the drain can be tapped inside the sink
+            const layer = spots.filter(o => { const b = pictureWord(o).box; return b[2] * b[3] > w * h; }).length + 1;
+            return (<Fragment key={a}>
+              <button className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
                 aria-label={ok ? a : `Thing ${i + 1} in the photo`} onClick={() => tapSpot(a)}
-                style={{ left: `${x / W * 100}%`, top: `${y / H * 100}%`, width: `${w / W * 100}%`, height: `${h / H * 100}%` }}>
-                <i>{ok ? "✓" : ""}</i>{ok && <b>{a}</b>}
-              </button>
-            );
+                style={{ zIndex: layer, left: `${(x + w / 2) / W * 100}%`, top: `${(y + h / 2) / H * 100}%`, width: `max(40px,${w / W * 100}%)`, height: `max(40px,${h / H * 100}%)`,
+                  ...(thing.poly ? { clipPath: `polygon(${thing.poly.map(([px, py]) => `${(px - x) / w * 100}% ${(py - y) / h * 100}%`).join()})` } : {}) }} />
+              <span className={"pv-mark" + (ok ? " done" : "")} aria-hidden="true" style={{ left: `${dx / W * 100}%`, top: `${dy / H * 100}%` }}><i>{ok ? "✓" : ""}</i>{ok && <b>{a}</b>}</span>
+            </Fragment>);
           })}
         </div>
       </div>
       <div className={"pv-say" + (say ? (say.ok ? " ok" : " no") : "")} aria-live="polite">
         {word && !flash ? <span>Now tap the <b>{word}</b> in the photo.</span> : spot ? <span>Now choose the word for it.</span>
           : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo. On a phone, swipe the photo to see more.</span>}
+      </div>
       </div>
       {finished
         ? <button className="pv-send" autoFocus onClick={() => onFinish(questions.map(q => ({ q, correct: !tries[q.answer] })))}>See my results</button>

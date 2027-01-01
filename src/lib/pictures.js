@@ -36,4 +36,4 @@ export const PICTURE_BANK = Object.fromEntries(Object.entries(PICTURE_LEVELS).ma
 export const speedBonus = (q, left) => (isPicture(q) ? Math.round(50 * Math.min(1, Math.max(0, left || 0) / q.time)) * 10 : 0);
 
 // "wooden spoon" -> "w_____ s____"
-export const wordHint = (word) => word.split(" ").map(p => p[0] + "_".repeat(p.length - 1));
+export const wordHint = (word) => word.split(" ").map(p => p[0] + p.slice(1).replace(/[a-z]/g, "_"));
