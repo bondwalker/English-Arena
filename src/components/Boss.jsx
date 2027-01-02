@@ -165,7 +165,7 @@ const finalBoss = (b) => (b.ko > 0 ? { ...b, hp: 0 } : b);
 const joinNames = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
 
 // ─── Teacher: names appear from last place to first ──────────────────────────
-export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen, onSummary, summaryOpen }) {
+export function HostBossEnd({ room, onDone, onNextGame, onPlayAgain, onReview, reviewOpen, onSummary, summaryOpen }) {
   const rows = bossTable(room.players);
   const [left, setLeft] = useState(() => (room.bossShown ? 0 : rows.length)); // places still hidden
   const beaten = room.boss.ko > 0;
@@ -194,8 +194,9 @@ export function HostBossEnd({ room, onDone, onPlayAgain, onReview, reviewOpen, o
         <Table room={room} rows={rows} from={left} two={rows.length > 8} />
         <div className="bb-row">
           {!done && <button className="bb-plain" onClick={() => setLeft(0)}>Show everyone now</button>}
-          {done && <><button className="bb-big" onClick={onPlayAgain}>Play again</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button>{onSummary && <button className="bb-plain" onClick={onSummary}>{summaryOpen ? "Hide class summary" : "Class summary"}</button>}</>}
+          {done && <><button className="bb-big" onClick={onNextGame}>Keep playing</button><button className="bb-plain" onClick={onPlayAgain}>New room</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button>{onSummary && <button className="bb-plain" onClick={onSummary}>{summaryOpen ? "Hide class summary" : "Class summary"}</button>}</>}
         </div>
+        {done && <p>Students keep the same room, name and avatar. Give them time to look at their mistakes first.</p>}
       </div>
     </div>
   );

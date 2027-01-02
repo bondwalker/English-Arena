@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, SARoomChip } from "./ui.jsx";
-import { StudentLeaderboard } from "./Leaderboard.jsx";
+import { StudentLeaderboard, StayHere } from "./Leaderboard.jsx";
 import { PhoneIntro, MyAvatar, ChooseAvatar, MiniAvatar, PhoneBattleBar, BetPanel, PhoneBossRound, PhoneBossEnd, phoneHit } from "./Boss.jsx";
 import { pickAvatar, preloadBlob } from "../lib/bossArt.js";
 import { isBoss, hitFor, cardsLeft } from "../lib/boss.js";
@@ -76,6 +76,11 @@ export default function StudentView({ onBack, initialCode = "" }) {
         setMyAnswer(null); setBet(null); setShowResult(false);
         setRearranged([]); setUsedIdx([]);
         setStoryOrder([]); setMatchState({ sel: null, matched: {} }); setGuessed([]);
+      }
+      if (s.phase === "lobby") { // the teacher is choosing the next game, so forget the last one
+        lastQRef.current = -1; sentRef.current = null;
+        setMyAnswer(null); setBet(null); setShowResult(false); setShowReview(false);
+        if (lastPhaseRef.current && lastPhaseRef.current !== "lobby") window.scrollTo(0, 0);
       }
       if (s.phase === "reveal" && lastPhaseRef.current !== "reveal") {
         setShowResult(true);
@@ -174,8 +179,8 @@ export default function StudentView({ onBack, initialCode = "" }) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", gap: "1.1rem" }}>
         {isBoss(room) ? <MyAvatar room={room} name={name} /> : <SABlob players={room?.players} name={name} mood="celebrating" size={130} color={myTeam?.color} />}
-        <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>You're in, {name}!</h2>
-        <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>Waiting for your teacher to start the game.</p>
+        <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: "2.2rem", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.01em", margin: 0 }}>{room?.games > 0 ? `Ready for the next one, ${name}?` : `You're in, ${name}!`}</h2>
+        <p style={{ color: "var(--ink-soft)", fontSize: "1rem", lineHeight: 1.5, maxWidth: 300 }}>{room?.games > 0 ? "Stay here. Your teacher is choosing the next game." : "Waiting for your teacher to start the game."}</p>
         <ChooseAvatar room={room} name={name} onPick={chooseAvatar} />
         {room?.code && (
           <div style={{ marginTop: "0.6rem", background: "var(--sun)", color: "var(--on-light)", fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.5rem", padding: "0.8rem 2.2rem", borderRadius: 16, letterSpacing: "0.04em" }}>Room · {room.code}</div>
@@ -232,7 +237,7 @@ export default function StudentView({ onBack, initialCode = "" }) {
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (
-        <><PhoneBossEnd room={room} name={name} />{isPicture(room.questions?.[0]) && <div style={{ marginTop: "1.4rem" }}>
+        <><PhoneBossEnd room={room} name={name} />{room.bossShown && <div style={{ marginTop: "1.2rem" }}><StayHere /></div>}{isPicture(room.questions?.[0]) && <div style={{ marginTop: "1.4rem" }}>
           <StudySheetButton level={room.questions[0].level} missed={(myData.wrong || []).map(i => room.questions[i])} />
           <PictureReview questions={room.questions} missed={(myData.wrong || []).map(i => room.questions[i])} />
         </div>}</>

@@ -369,4 +369,5 @@ export const defaultRoom = () => ({
   warmupCount: 0,
   paused: false,
   firstCorrect: null,
+  games: 0, // games already finished in this room
 });

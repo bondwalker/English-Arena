@@ -399,6 +399,7 @@ export default function HostView({ onBack }) {
   const [gameType, setGameType] = useState("mixed");
   const [qCount, setQCount] = useState(8);
   const [openSection, setOpenSection] = useState(""); // the open section in "Pick a game"
+  const [played, setPlayed] = useState([]); // topics already played in this room
   const [error, setError] = useState("");
   const [bigText, setBigText] = useState(() => readFont());
   const [showReview, setShowReview] = useState(false);
@@ -678,6 +679,28 @@ export default function HostView({ onBack }) {
     return () => clearTimeout(t);
   }, [ansCount, pCount, room.phase, room.paused]);
 
+  // Keep playing: back to the lobby with the same code, names, avatars and teams.
+  // Scores start from zero. The last topic stays chosen, so the teacher sees where the class got to.
+  const nextGame = () => {
+    window.scrollTo(0, 0);
+    clearInterval(timerRef.current);
+    lastAnswersClearedRef.current = Date.now();
+    const topic = selectedTopic || "stress_battle";
+    setPlayed(p => (p.includes(topic) ? p : [...p, topic]));
+    setShowSummary(false); setShowReview(false); setError("");
+    upd(prev => ({
+      ...defaultRoom(), code: prev.code, mode: prev.mode, teamCount: prev.teamCount, warmup: prev.warmup, games: (prev.games || 0) + 1,
+      players: Object.fromEntries(Object.entries(prev.players || {}).map(([n, p]) =>
+        [n, { score: 0, streak: 0, team: p.team || null, ...(p.avatar ? { avatar: p.avatar } : {}) }])),
+    }));
+  };
+
+  // A student who has gone home would make every question wait for the timer
+  const removePlayer = (name) => {
+    if (!window.confirm(`Take ${name} out of the game?`)) return;
+    upd(prev => { const players = { ...prev.players }; delete players[name]; return { ...prev, players }; });
+  };
+
   const reset = () => {
     deleteRoom(roomRef.current.code);   // clean up the room we're leaving before making a new one
     const r = defaultRoom();
@@ -686,6 +709,8 @@ export default function HostView({ onBack }) {
     setSelectedTopic("");
     setGameType("mixed");
     setShowSummary(false);
+    setShowReview(false);
+    setPlayed([]);
   };
 
   // Exit: delete the room, then hand back to the app.
@@ -716,7 +741,7 @@ export default function HostView({ onBack }) {
         <SALogo size={24} />
         <div className="flex gap-1 wrap">
           {room.phase !== "lobby" && !(isBoss(room) && (room.bossLast || room.phase === "boss" || room.phase === "intro")) && <button className="btn btn-sm btn-ghost" onClick={() => upd(p => ({ ...p, phase: "leaderboard" }))}>Scores</button>}
-          <button className="btn btn-sm btn-ghost" onClick={reset}>New</button>
+          <button className="btn btn-sm btn-ghost" onClick={reset} title="Make a new room with a new code">New room</button>
           <button className="btn btn-sm btn-ghost" onClick={exit}>Exit</button>
         </div>
       </div>
@@ -746,7 +771,7 @@ export default function HostView({ onBack }) {
             <button key={key} disabled={dis} onClick={() => !dis && pickTopic(key)}
               style={{ display: "flex", alignItems: "center", gap: "0.7rem", padding: "0.85rem 1rem", borderRadius: 12, border: `2px solid ${sel ? th.accent : "var(--line)"}`, background: sel ? `color-mix(in srgb, var(--paper) 85%, ${th.accent})` : "var(--paper)", cursor: dis ? "not-allowed" : "pointer", textAlign: "left", opacity: dis ? 0.3 : 1, transition: "all 0.12s" }}>
               <span style={{ fontSize: "1.4rem", flexShrink: 0, lineHeight: 1 }}>{th.emoji}</span>
-              <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: "1rem", color: sel ? th.accent : "var(--ink)" }}>{short || cleanLabel(label)}</span>
+              <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700, fontSize: "1rem", color: sel ? th.accent : "var(--ink)" }}>{short || cleanLabel(label)}{played.includes(key) && <span style={{ display: "block", fontFamily: "'DM Sans',sans-serif", fontSize: "0.85rem", fontWeight: 700, color: "var(--sun)", marginTop: 2 }}>✓ Played</span>}</span>
             </button>
           );
         };
@@ -760,6 +785,7 @@ export default function HostView({ onBack }) {
             <div style={{ textAlign: "center", marginBottom: "1.2rem", fontFamily: "'JetBrains Mono',monospace", fontSize: "0.72rem", letterSpacing: "0.2em", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--tomato)" }} className="sa-anim-pulse" /> LOBBY
             </div>
+            {room.games > 0 && <p style={{ textAlign: "center", fontSize: "1.1rem", marginBottom: "1.2rem" }}><strong>Your students are still here.</strong> Choose any level or topic, then start the game.</p>}
             {fbStatus === "error" && (
               <div style={{ padding: "0.6rem 0.8rem", marginBottom: "0.75rem", borderRadius: 8, background: "rgba(255,92,66,0.12)", border: "1.5px solid var(--tomato)", fontSize: "0.8rem", lineHeight: 1.5 }}>
                 <strong style={{ color: "var(--tomato)" }}>Firebase not reachable.</strong> Students won't be able to join. Set your Realtime Database <code style={{ fontFamily: "'JetBrains Mono',monospace" }}>.read</code>/<code style={{ fontFamily: "'JetBrains Mono',monospace" }}>.write</code> rules to <code style={{ fontFamily: "'JetBrains Mono',monospace" }}>true</code>.
@@ -806,9 +832,13 @@ export default function HostView({ onBack }) {
                 <div style={{ background: "var(--paper)", border: "1.5px solid var(--line)", borderRadius: 14, padding: "0.8rem 1rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontFamily: "'Fraunces',serif", fontWeight: 700 }}>Players · {players.length}</span>
-                    {players.map(([n, p]) => <SABlob key={n} players={room.players} name={n} size={44} color={room.mode === "teams" ? TEAMS.find(t => t.id === p.team)?.color : undefined} />)}
+                    {players.map(([n, p]) => {
+                      const blob = <SABlob key={n} players={room.players} name={n} size={44} color={room.mode === "teams" ? TEAMS.find(t => t.id === p.team)?.color : undefined} />;
+                      return room.games > 0 ? <button key={n} onClick={() => removePlayer(n)} title={`${n} (click to take out)`} aria-label={`Take ${n} out of the game`} style={{ border: 0, background: "none", padding: 0, cursor: "pointer", color: "inherit", lineHeight: 0 }}>{blob}</button> : blob;
+                    })}
                     {players.length === 0 && <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>waiting for students…</span>}
                   </div>
+                  {room.games > 0 && players.length > 0 && <p style={{ fontSize: "0.9rem", color: "var(--ink-soft)", marginTop: "0.5rem", lineHeight: 1.4 }}>Has someone left? Click their avatar to take them out.</p>}
                 </div>
 
                 <div>
@@ -912,11 +942,11 @@ export default function HostView({ onBack }) {
         <>
           {isBoss(room) && room.phase === "end" ? (
             <HostBossEnd room={room} onDone={() => { if (!roomRef.current.bossShown) upd(p => ({ ...p, bossShown: true })); }}
-              onPlayAgain={reset} onReview={() => setShowReview(v => !v)} reviewOpen={showReview}
+              onNextGame={nextGame} onPlayAgain={reset} onReview={() => setShowReview(v => !v)} reviewOpen={showReview}
               onSummary={hasSummary(room) ? () => setShowSummary(v => !v) : undefined} summaryOpen={showSummary} />
           ) : <Leaderboard sorted={sorted} mode={room.mode} teams={activeTeams}
             teamScores={teamScores} isEnd={room.phase === "end"} room={room}
-            onPlayAgain={room.phase === "end" ? reset : undefined}
+            onNextGame={nextGame} onPlayAgain={room.phase === "end" ? reset : undefined}
             onShareRecap={room.phase === "end" ? () => setShowReview(v => !v) : undefined} />}
           {room.phase === "leaderboard" && (
             <div className="text-center mt-3"><button className="btn btn-gold" style={{ color: "var(--on-light)", borderColor: "var(--on-light)" }} onClick={goNextQuestion}>Next Question →</button></div>
