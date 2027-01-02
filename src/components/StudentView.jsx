@@ -8,7 +8,7 @@ import { StudentAnswer } from "./StudentAnswer.jsx";
 import { TEAMS, checkAnswer, getTimeLimit, getTeamScores, ordinal, stressBreakdown, correctedSentence, rearrangeAnswer, storyInOrder, songTally, songSections, songTapKey } from "../lib/utils.js";
 import { db, ref, set, listenRoom, fetchRoom } from "../lib/firebase.js";
 import { read, write, readFont, writeFont } from "../lib/storage.js";
-import { CloseUp, fullName, PictureStyle, PictureReview } from "./Picture.jsx";
+import { CloseUp, fullName, PictureStyle, PictureReview, StudySheetButton } from "./Picture.jsx";
 import { isPicture, pictureLabel, speedBonus } from "../lib/pictures.js";
 import { StressDots } from "./ui.jsx";
 
@@ -232,7 +232,10 @@ export default function StudentView({ onBack, initialCode = "" }) {
       ) : phase === "boss" ? (
         <PhoneBossRound room={room} name={name} />
       ) : phase === "end" && isBoss(room) ? (
-        <><PhoneBossEnd room={room} name={name} />{isPicture(room.questions?.[0]) && <PictureReview questions={room.questions} missed={(myData.wrong || []).map(i => room.questions[i])} />}</>
+        <><PhoneBossEnd room={room} name={name} />{isPicture(room.questions?.[0]) && <div style={{ marginTop: "1.4rem" }}>
+          <StudySheetButton level={room.questions[0].level} missed={(myData.wrong || []).map(i => room.questions[i])} />
+          <PictureReview questions={room.questions} missed={(myData.wrong || []).map(i => room.questions[i])} />
+        </div>}</>
       ) : phase === "leaderboard" || phase === "end" ? (
         <StudentLeaderboard room={room} name={name} showReview={showReview} setShowReview={setShowReview} />
       ) : phase === "warmup_done" ? (

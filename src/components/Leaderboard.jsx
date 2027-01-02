@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { SAIcon, SABlob, SAStreakMeter, SARollingNumber, Confetti } from "./ui.jsx";
 import { TEAMS, getTeamScores, reviewPrompt, reviewAnswer, computeAwards } from "../lib/utils.js";
 import { TeamIcon } from "./ui.jsx";
-import { PictureReview } from "./Picture.jsx";
+import { PictureReview, StudySheetButton } from "./Picture.jsx";
 import { isPicture } from "../lib/pictures.js";
 import { StudyNext, Mistakes, adviceFor, hasSummary, wrongQuestions } from "./Study.jsx";
 
@@ -124,14 +124,14 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
   }
 
   // ── Mid-game: "Who's ahead?" (screen 9) ──
-  const roundNow = Math.max(1, (room?.qIndex || 0) - (room?.warmupCount || 0) + 1);
+  const roundsDone = Math.max(0, (room?.qIndex || 0) - (room?.warmupCount || 0)); // the room has already moved on to the next question
   const totalRounds = (room?.questions?.length || 0) - (room?.warmupCount || 0);
-  const toGo = Math.max(0, totalRounds - roundNow);
+  const toGo = Math.max(0, totalRounds - roundsDone);
   const tSorted = mode === "teams" ? [...teams].sort((a, b) => (teamScores[b.id] || 0) - (teamScores[a.id] || 0)) : [];
   return (
     <div style={{ paddingTop: "0.3rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1rem", flexWrap: "wrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1.5px solid rgba(255,206,71,0.5)", borderRadius: 999, padding: "0.4rem 1.1rem", color: "var(--sun)", fontWeight: 700, fontSize: "0.9rem" }}>✦ Leaderboard — after round {roundNow}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, border: "1.5px solid rgba(255,206,71,0.5)", borderRadius: 999, padding: "0.4rem 1.1rem", color: "var(--sun)", fontWeight: 700, fontSize: "0.9rem" }}>✦ Leaderboard{roundsDone > 0 && ` — after round ${roundsDone}`}</span>
         {toGo > 0 && <span style={{ color: "var(--muted)", fontSize: "0.95rem" }}>{toGo} round{toGo > 1 ? "s" : ""} to go</span>}
       </div>
       <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2rem,4.5vw,3.4rem)", letterSpacing: "-0.01em", marginBottom: "1.4rem" }}>Who's ahead?</h1>
@@ -220,7 +220,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
 
   const RANK_COLORS = ["var(--sun)", "#c9cdd6", "#d98a4a"];
   const total = sorted.length;
-  const roundNow = Math.max(1, (room?.qIndex || 0) - (room?.warmupCount || 0) + 1);
+  const roundsDone = Math.max(0, (room?.qIndex || 0) - (room?.warmupCount || 0)); // the room has already moved on to the next question
   const myScore = room?.players?.[name]?.score || 0;
   const scoreOf = (e) => e[1].score || 0;
   const rankAt = (i) => 1 + sorted.filter(e => scoreOf(e) > scoreOf(sorted[i])).length;
@@ -253,7 +253,10 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
         )}
         <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Fancy a rematch to settle it?` : won ? `Top of the class, ${name}. Want to defend your crown?` : `Nice game, ${name}. Ready for a rematch?`}</p>
         <button className="btn btn-coral btn-full" style={{ fontSize: "1.05rem", padding: "1rem", maxWidth: 360, margin: "0 auto" }} onClick={() => window.location.assign(window.location.pathname)}>Play again</button>
-        {isPicture(room.questions?.[0]) && <PictureReview questions={room.questions} missed={wrongQuestions(room, name)} />}
+        {isPicture(room.questions?.[0]) && <div style={{ marginTop: "1.4rem" }}>
+          <StudySheetButton level={room.questions[0].level} missed={wrongQuestions(room, name)} />
+          <PictureReview questions={room.questions} missed={wrongQuestions(room, name)} />
+        </div>}
         {reviewSection}
       </div>
     );
@@ -263,7 +266,7 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
   return (
     <div>
       <div style={{ textAlign: "center", marginBottom: "1.2rem" }}>
-        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.2em", color: "var(--muted)", marginBottom: "0.2rem" }}>AFTER ROUND {roundNow}</div>
+        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: "0.7rem", letterSpacing: "0.2em", color: "var(--muted)", marginBottom: "0.2rem" }}>{roundsDone > 0 ? `AFTER ROUND ${roundsDone}` : "LEADERBOARD"}</div>
         <h2 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "1.9rem", lineHeight: 1 }}>{myPos >= 0 ? <>You're <span style={{ color: "var(--tomato)", fontStyle: "italic" }}>{tiedTop > 1 && myRank === 1 ? "joint " : ""}#{myRank}</span></> : "Scores"}</h2>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
