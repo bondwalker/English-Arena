@@ -7,7 +7,15 @@ import { isPicture } from "../lib/pictures.js";
 import { StudyNext, Mistakes, adviceFor, hasSummary, wrongQuestions } from "./Study.jsx";
 
 // ─── Leaderboard (host view) ──────────────────────────────────────────────────
-export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPlayAgain, onShareRecap }) {
+// Students wait on this page for the next game, so leaving is a small button
+export const StayHere = () => (
+  <div style={{ maxWidth: 360, margin: "0 auto", textAlign: "center" }}>
+    <p style={{ background: "var(--paper)", border: "1.5px solid var(--line)", borderRadius: 16, padding: "0.9rem 1rem", lineHeight: 1.45 }}><strong>Keep this page open.</strong> If your teacher starts another game, you will join it automatically.</p>
+    <button className="btn btn-sm btn-ghost" style={{ marginTop: "0.8rem" }} onClick={() => window.location.assign(window.location.pathname)}>Leave the game</button>
+  </div>
+);
+
+export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onNextGame, onPlayAgain, onShareRecap }) {
   const RANK = ["var(--sun)", "#c9cdd6", "#d98a4a"];
 
   // competition ranking — equal scores share a rank (1,1,3…)
@@ -59,6 +67,17 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
             <h1 key={revealStep} className="sa-anim-pop" style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2.2rem,5vw,4rem)", letterSpacing: "-0.01em", lineHeight: 1.05 }}>{countingLabel}</h1>
           )}
           {fullyRevealed && isTie && <p style={{ color: "var(--muted)", fontSize: "1.05rem", marginTop: "0.6rem" }}>{winners.join(" & ")} — joint first!</p>}
+          {fullyRevealed && mode === "teams" && (() => {
+            const order = [...teams].filter(t => sorted.some(([, p]) => p.team === t.id)).sort((a, b) => (teamScores[b.id] || 0) - (teamScores[a.id] || 0));
+            if (!order.length) return null;
+            const best = order.filter(t => (teamScores[t.id] || 0) === (teamScores[order[0].id] || 0));
+            return <div style={{ marginTop: "1.1rem" }}>
+              <p style={{ fontSize: "1.35rem", fontWeight: 700 }}>{best.length > 1 ? `Teams tied: ${best.map(t => t.name).join(" and ")}` : `Winning team: ${best[0].name}`}</p>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.6rem", marginTop: "0.7rem" }}>
+                {order.map(t => <span key={t.id} style={{ background: t.color, color: "var(--on-light)", borderRadius: 999, padding: "0.45rem 1.1rem", fontWeight: 700 }}>{t.name} · {(teamScores[t.id] || 0).toLocaleString()}</span>)}
+              </div>
+            </div>;
+          })()}
           {!fullyRevealed && <p style={{ color: "var(--muted)", fontSize: "0.9rem", marginTop: "0.6rem" }}>click to reveal all</p>}
         </div>
         <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: "1.2rem", maxWidth: 800, margin: "0 auto" }}>
@@ -114,9 +133,13 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onPl
           );
         })()}
         {fullyRevealed && (
-          <div style={{ display: "flex", justifyContent: "center", gap: "0.8rem", marginTop: "1.6rem" }}>
-            {onPlayAgain && <button className="btn" onClick={onPlayAgain} style={{ background: "var(--ink)", color: "var(--on-light)", borderColor: "var(--ink)", boxShadow: "4px 4px 0 var(--sun)" }}>Play again →</button>}
+          <div style={{ textAlign: "center", marginTop: "1.6rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.8rem" }}>
+            {onNextGame && <button className="btn" onClick={onNextGame} style={{ background: "var(--ink)", color: "var(--on-light)", borderColor: "var(--ink)", boxShadow: "4px 4px 0 var(--sun)" }}>Next game, same students →</button>}
+            {onPlayAgain && <button className="btn btn-ghost" onClick={onPlayAgain} style={{ background: "var(--paper)", color: "var(--ink)", borderColor: "var(--line)" }}>New room</button>}
             {onShareRecap && <button className="btn btn-ghost" onClick={onShareRecap} style={{ background: "var(--paper)", color: "var(--ink)", borderColor: "var(--line)" }}>Share recap</button>}
+          </div>
+          {onNextGame && <p style={{ color: "var(--ink-soft)", marginTop: "0.9rem" }}>Students keep the same room, name and avatar. {isPicture(room.questions?.[0]) ? "Give them time to download their study sheet first." : "Give them time to look at their mistakes first."}</p>}
           </div>
         )}
       </div>
@@ -251,8 +274,8 @@ export function StudentLeaderboard({ room, name, showReview, setShowReview }) {
             {showMistakes && <Mistakes room={room} wrong={wrongQuestions(room, name)} advice={adviceFor(room, name)} />}
           </div>
         )}
-        <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Fancy a rematch to settle it?` : won ? `Top of the class, ${name}. Want to defend your crown?` : `Nice game, ${name}. Ready for a rematch?`}</p>
-        <button className="btn btn-coral btn-full" style={{ fontSize: "1.05rem", padding: "1rem", maxWidth: 360, margin: "0 auto" }} onClick={() => window.location.assign(window.location.pathname)}>Play again</button>
+        <p style={{ color: "var(--ink-soft)", fontSize: "1.05rem", lineHeight: 1.5, maxWidth: 320, margin: "0 auto 1.6rem" }}>{isTie ? `Joint first, ${name}! Will you break the tie next time?` : won ? `Top of the class, ${name}. Can you do it again?` : `Nice game, ${name}. Good luck in the next one!`}</p>
+        <StayHere />
         {isPicture(room.questions?.[0]) && <div style={{ marginTop: "1.4rem" }}>
           <StudySheetButton level={room.questions[0].level} missed={wrongQuestions(room, name)} />
           <PictureReview questions={room.questions} missed={wrongQuestions(room, name)} />
