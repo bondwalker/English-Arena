@@ -293,7 +293,7 @@ export default function SoloView({ onBack }) {
       onFinish={(room) => { setResults(battleResults(room)); setBestStreak(battleStreak(room)); setPhase("done"); }} />
   );
   if (battle && phase === "done") return (
-    <SoloBossEnd room={battle} review={isPicture(results[0]?.q) && <PictureReview questions={results.map(r => r.q)} missed={results.filter(r => !r.correct).map(r => r.q)} />} onAgain={() => { window.scrollTo(0, 0); loadQuestions(); }} onRetry={() => { window.scrollTo(0, 0); retryMissed(); }} onNewTopic={restart} onHome={onBack}
+    <SoloBossEnd room={battle} review={isPicture(results[0]?.q) && <div style={{marginTop:"1.4rem"}}><StudySheetButton level={results[0].q.level} missed={results.filter(r => !r.correct).map(r => r.q)} /><PictureReview questions={results.map(r => r.q)} missed={results.filter(r => !r.correct).map(r => r.q)} /></div>} onAgain={() => { window.scrollTo(0, 0); loadQuestions(); }} onRetry={() => { window.scrollTo(0, 0); retryMissed(); }} onNewTopic={restart} onHome={onBack}
       best={soloBest && !soloBest.firstTime && (soloBest.newPct || soloBest.newStreak) ? <span className="bb-tag">New personal best on this topic!</span> : null} />
   );
 
