@@ -3,6 +3,7 @@
 import { Fragment, useState, useEffect, useRef, useId } from "react";
 import { PICTURE_LEVELS } from "../data/pictures.js";
 import { pictureWord, wordHint } from "../lib/pictures.js";
+import { makeStudySheet } from "../lib/studySheet.js";
 import { OPT_COLORS, OPT_ICONS, shuffle } from "../lib/utils.js";
 
 const css = `
@@ -343,5 +344,31 @@ export function PictureReview({ questions, missed = [], title = "Your picture re
         ))}
       </ul>
     </section>
+  );
+}
+
+// ─── Picture study sheet (PDF): every word in the level, missed words first ──
+const shapeOf = (w) => ({ view: viewOf(w), outline: outline(w), marked: !!(w.view || w.poly || w.parts) });
+export function StudySheetButton({ level, missed = [] }) {
+  const [state, setState] = useState("ready");
+  const save = async () => {
+    setState("busy");
+    try {
+      const url = URL.createObjectURL(await makeStudySheet({ level, missed: missed.map(q => q.answer), shapeOf }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${PICTURE_LEVELS[level].label.replace(/['’]/g, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-|-$/g, "")}-study-sheet.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000); // phones may still be asking where to save it
+      setState("ready");
+    } catch { setState("failed"); }
+  };
+  return (
+    <div style={{ marginBottom: "0.9rem" }}>
+      <button className="btn btn-gold btn-full" style={{ color: "var(--on-light)", borderColor: "var(--on-light)" }} disabled={state === "busy"} onClick={save}>
+        {state === "busy" ? "Making your study sheet…" : "⬇ Download picture study sheet (PDF)"}
+      </button>
+      {state === "failed" && <p role="alert" style={{ marginTop: "0.5rem" }}>Sorry, that didn't work. Check your internet connection and try again.</p>}
+    </div>
   );
 }

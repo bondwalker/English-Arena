@@ -9,7 +9,7 @@ import { QUESTION_BANK } from "../data/questions.js";
 import { SOLO_SECTIONS, cleanLabel, savedTopics } from "../lib/topics.js";
 import { TopicSections, ChosenTopic } from "./TopicSections.jsx";
 import { checkAnswer, reviewPrompt, reviewAnswer, rearrangeAnswer, storyInOrder, correctedSentence, typesForMode, stressBreakdown, ordinal, shuffle, themeFor, hasQuestionsFor } from "../lib/utils.js";
-import { PictureMatch, PictureReview } from "./Picture.jsx";
+import { PictureMatch, PictureReview, StudySheetButton } from "./Picture.jsx";
 import { PICTURE_MODES, isPicture, pictureRound } from "../lib/pictures.js";
 import { readFaves, writeFaves, readSoloBest, writeSoloBest } from "../lib/storage.js";
 
@@ -362,11 +362,12 @@ export default function SoloView({ onBack }) {
           advice={advice} />
 
         {isPicture(results[0]?.q) && <PictureReview questions={results.map(r => r.q)} missed={results.filter(r => !r.correct).map(r => r.q)} />}
+        {isPicture(results[0]?.q) && <StudySheetButton level={results[0].q.level} missed={results.filter(r => !r.correct).map(r => r.q)} />}
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.6rem",marginBottom:"0.5rem",flexWrap:"wrap"}}>
-          <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700}}>{isPicture(results[0]?.q) ? "Save your words" : "Your questions & answers"}</div>
+          <div style={{fontSize:"0.8rem",color:"var(--ink-soft)",letterSpacing:"0.1em",textTransform:"uppercase",fontFamily:"'JetBrains Mono',monospace",fontWeight:700}}>{isPicture(results[0]?.q) ? "Or copy the words" : "Your questions & answers"}</div>
           <div className="flex gap-1">
             <button className="btn btn-sm btn-ghost" onClick={() => navigator.clipboard?.writeText(summary)}>📋 Copy</button>
-            <button className="btn btn-sm btn-gold" style={{color:"var(--on-light)",borderColor:"var(--on-light)"}} onClick={downloadSummary}>⬇ Download</button>
+            {!isPicture(results[0]?.q) && <button className="btn btn-sm btn-gold" style={{color:"var(--on-light)",borderColor:"var(--on-light)"}} onClick={downloadSummary}>⬇ Download</button>}
           </div>
         </div>
         <div style={{marginBottom:"1.2rem"}}>
