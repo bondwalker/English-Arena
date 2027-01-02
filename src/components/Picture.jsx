@@ -36,6 +36,14 @@ const css = `
   .pv-match{max-width:1120px;margin:0 auto;padding:.8rem 1rem 1.2rem;display:grid;gap:.75rem}
   .pv-top{white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
   .pv-scroll{overflow-x:auto;border-radius:18px;-webkit-overflow-scrolling:touch}
+  .pv-view{min-width:0;display:grid;gap:.5rem}
+  .pv-view.left .pv-scroll{--l:34px}.pv-view.right .pv-scroll{--r:34px}
+  .pv-view.left .pv-scroll,.pv-view.right .pv-scroll{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}
+  .pv-slide{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;font-weight:700;font-size:.95rem}
+  .pv-slide button{justify-self:start;min-height:44px;min-width:64px;border:0;border-radius:999px;background:#ffce47;color:#14183d;font:800 1rem/1 'DM Sans',sans-serif;padding:0 1rem;white-space:nowrap;cursor:pointer}
+  .pv-slide button:last-child{justify-self:end}
+  .pv-slide button:disabled{visibility:hidden}
+  .pv-slide button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .pv-photo{position:relative;isolation:isolate;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
   .pv-photo img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
   .pv-stick{position:sticky;top:0;z-index:5;background:var(--cream);display:grid;gap:.75rem;padding:.3rem 0;min-width:0}
@@ -71,7 +79,7 @@ const css = `
   @media (orientation:landscape){
     .pv-match{max-width:1500px;height:100vh;height:100svh;padding:.7rem 1rem;grid-template-columns:minmax(0,1fr) clamp(290px,27vw,380px);grid-template-rows:auto auto minmax(0,1fr);gap:.6rem 1rem;overflow:hidden}
     .pv-stick{display:contents}
-    .pv-scroll{grid-column:1;grid-row:1/-1;align-self:center}
+    .pv-view{grid-column:1;grid-row:1/-1;align-self:center}
     .pv-photo{width:min(100%,(100svh - 1.4rem)*var(--ratio));margin:0 auto}
     .pv-top,.pv-say,.pv-bank,.pv-match>.pv-send{grid-column:2}
     .pv-top{grid-row:1}.pv-say{grid-row:2;min-height:5.2em}
@@ -82,7 +90,8 @@ const css = `
     .pv-match{grid-template-columns:minmax(0,1fr) 190px}
     .pv-top{gap:.4rem;font-size:.8rem}
     .pv-say{min-height:0;font-size:.85rem;padding:.35rem .6rem}
-    .pv-photo{width:max(100%,(100svh - 1.4rem)*var(--ratio))}
+    .pv-view{gap:.3rem}.pv-slide button{min-height:36px}
+    .pv-photo{width:max(100%,(100svh - 1.4rem - 42px)*var(--ratio))}
   }
   @media (prefers-reduced-motion:reduce){.pv-dark,.pv-spot.flash,.pv-opt.mine,.pv-find button.mine{animation:none}}
 `;
@@ -210,10 +219,47 @@ export function PictureMatch({ questions, onFinish, onExit }) {
   const scroller = useRef(null);
   const finished = done.length === questions.length;
 
-  useEffect(() => { // start in the middle of the photo on a phone
+  // On a small screen only part of the photo shows. Keep track of which part, so the
+  // buttons can say how many things are still hidden on each side.
+  const [seen, setSeen] = useState({ from: 0, to: 1 });
+  const canSlide = seen.to - seen.from < 0.99;
+  const look = () => {
     const el = scroller.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    if (el) setSeen({ from: el.scrollLeft / el.scrollWidth, to: (el.scrollLeft + el.clientWidth) / el.scrollWidth });
+  };
+  const gliding = useRef(0);
+  const stopGlide = () => { cancelAnimationFrame(gliding.current); gliding.current = 0; };
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const el = scroller.current;
+    if (!el) return;
+    const watch = new ResizeObserver(look);
+    watch.observe(el); watch.observe(el.firstElementChild);
+    // Start by sliding across the whole photo and back to the left, so students see that it moves
+    const max = el.scrollWidth - el.clientWidth;
+    if (max > 4 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let start;
+      const step = (now) => {
+        start ??= now + 500;
+        const t = Math.min(1, Math.max(0, now - start) / 2600);
+        el.scrollLeft = max * (1 - Math.cos(t * 2 * Math.PI)) / 2;
+        gliding.current = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      gliding.current = requestAnimationFrame(step);
+    }
+    return () => { watch.disconnect(); stopGlide(); };
   }, []);
+  const hidden = (test) => spots.filter(q => {
+    const t = pictureWord(q), b = partsOf(t)[0];
+    return !done.includes(q.answer) && test((t.dot ? t.dot[0] : b[0] + b[2] / 2) / W);
+  }).length;
+  const moreLeft = hidden(x => x < seen.from + 0.01), moreRight = hidden(x => x > seen.to - 0.01);
+  const atLeft = seen.from < 0.005, atRight = seen.to > 0.995;
+  const slide = (way) => {
+    stopGlide();
+    const el = scroller.current;
+    el.scrollBy({ left: way * el.clientWidth * 0.7, behavior: "smooth" });
+  };
 
   const check = (w, s) => {
     setWord(null); setSpot(null);
@@ -230,6 +276,7 @@ export function PictureMatch({ questions, onFinish, onExit }) {
     setSay({ ok: false, title: "Here is some help.", text: `Look at the pink box. That is the ${w}.` });
     setWord(w);
     setFlash(w);
+    stopGlide();
     const el = scroller.current, [x, , bw] = pictureWord(questions[0], w).box;
     el?.scrollTo({ left: ((x + bw / 2) / W) * el.scrollWidth - el.clientWidth / 2, behavior: "smooth" });
   };
@@ -243,7 +290,8 @@ export function PictureMatch({ questions, onFinish, onExit }) {
         <span>{done.length} of {questions.length} matched</span>
       </div>
       <div className="pv-stick">
-      <div className="pv-scroll" ref={scroller}>
+      <div className={"pv-view" + (canSlide && !atLeft ? " left" : "") + (canSlide && !atRight ? " right" : "")}>
+      <div className="pv-scroll" ref={scroller} onScroll={look} onPointerDown={stopGlide} onTouchStart={stopGlide} onWheel={stopGlide}>
         <div className="pv-photo" style={{ "--ratio": W / H }}>
           <img src={photo} alt="" />
           {spots.map((q, i) => {
@@ -261,9 +309,15 @@ export function PictureMatch({ questions, onFinish, onExit }) {
           })}
         </div>
       </div>
+      {canSlide && <div className="pv-slide">
+        <button disabled={atLeft} onClick={() => slide(-1)} aria-label={`Slide the photo left. ${moreLeft} more to find there.`}>← {moreLeft > 0 && `${moreLeft} more`}</button>
+        <span>Swipe the photo</span>
+        <button disabled={atRight} onClick={() => slide(1)} aria-label={`Slide the photo right. ${moreRight} more to find there.`}>{moreRight > 0 && `${moreRight} more`} →</button>
+      </div>}
+      </div>
       <div className={"pv-say" + (say ? (say.ok ? " ok" : " no") : "")} aria-live="polite">
         {word && !flash ? <span>Now tap the <b>{word}</b> in the photo.</span> : spot ? <span>Now choose the word for it.</span>
-          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo. On a small screen, swipe the photo to see more.</span>}
+          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo.</span>}
       </div>
       </div>
       {finished
