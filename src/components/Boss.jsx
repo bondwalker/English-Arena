@@ -194,7 +194,7 @@ export function HostBossEnd({ room, onDone, onNextGame, onPlayAgain, onReview, r
         <Table room={room} rows={rows} from={left} two={rows.length > 8} />
         <div className="bb-row">
           {!done && <button className="bb-plain" onClick={() => setLeft(0)}>Show everyone now</button>}
-          {done && <><button className="bb-big" onClick={onNextGame}>Next game, same students</button><button className="bb-plain" onClick={onPlayAgain}>New room</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button>{onSummary && <button className="bb-plain" onClick={onSummary}>{summaryOpen ? "Hide class summary" : "Class summary"}</button>}</>}
+          {done && <><button className="bb-big" onClick={onNextGame}>Keep playing</button><button className="bb-plain" onClick={onPlayAgain}>New room</button><button className="bb-plain" onClick={onReview}>{reviewOpen ? "Hide questions" : "Review questions"}</button>{onSummary && <button className="bb-plain" onClick={onSummary}>{summaryOpen ? "Hide class summary" : "Class summary"}</button>}</>}
         </div>
         {done && <p>Students keep the same room, name and avatar. Give them time to look at their mistakes first.</p>}
       </div>

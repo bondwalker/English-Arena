@@ -679,7 +679,7 @@ export default function HostView({ onBack }) {
     return () => clearTimeout(t);
   }, [ansCount, pCount, room.phase, room.paused]);
 
-  // Next game, same students: back to the lobby with the same code, names, avatars and teams.
+  // Keep playing: back to the lobby with the same code, names, avatars and teams.
   // Scores start from zero. The last topic stays chosen, so the teacher sees where the class got to.
   const nextGame = () => {
     window.scrollTo(0, 0);

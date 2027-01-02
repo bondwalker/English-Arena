@@ -135,7 +135,7 @@ export function Leaderboard({ sorted, mode, teams, teamScores, isEnd, room, onNe
         {fullyRevealed && (
           <div style={{ textAlign: "center", marginTop: "1.6rem" }}>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.8rem" }}>
-            {onNextGame && <button className="btn" onClick={onNextGame} style={{ background: "var(--ink)", color: "var(--on-light)", borderColor: "var(--ink)", boxShadow: "4px 4px 0 var(--sun)" }}>Next game, same students →</button>}
+            {onNextGame && <button className="btn" onClick={onNextGame} style={{ background: "var(--ink)", color: "var(--on-light)", borderColor: "var(--ink)", boxShadow: "4px 4px 0 var(--sun)" }}>Keep playing →</button>}
             {onPlayAgain && <button className="btn btn-ghost" onClick={onPlayAgain} style={{ background: "var(--paper)", color: "var(--ink)", borderColor: "var(--line)" }}>New room</button>}
             {onShareRecap && <button className="btn btn-ghost" onClick={onShareRecap} style={{ background: "var(--paper)", color: "var(--ink)", borderColor: "var(--line)" }}>Share recap</button>}
           </div>
