@@ -3,6 +3,7 @@
 import { Fragment, useState, useEffect, useRef, useId } from "react";
 import { PICTURE_LEVELS } from "../data/pictures.js";
 import { pictureWord, wordHint } from "../lib/pictures.js";
+import { makeStudySheet } from "../lib/studySheet.js";
 import { OPT_COLORS, OPT_ICONS, shuffle } from "../lib/utils.js";
 
 const css = `
@@ -36,17 +37,25 @@ const css = `
   .pv-match{max-width:1120px;margin:0 auto;padding:.8rem 1rem 1.2rem;display:grid;gap:.75rem}
   .pv-top{white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:1rem;font-weight:700}
   .pv-scroll{overflow-x:auto;border-radius:18px;-webkit-overflow-scrolling:touch}
-  .pv-photo{position:relative;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
+  .pv-view{min-width:0;display:grid;gap:.5rem}
+  .pv-view.left .pv-scroll{--l:34px}.pv-view.right .pv-scroll{--r:34px}
+  .pv-view.left .pv-scroll,.pv-view.right .pv-scroll{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}
+  .pv-slide{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;font-weight:700;font-size:.95rem}
+  .pv-slide button{justify-self:start;min-height:44px;min-width:64px;border:0;border-radius:999px;background:#ffce47;color:#14183d;font:800 1rem/1 'DM Sans',sans-serif;padding:0 1rem;white-space:nowrap;cursor:pointer}
+  .pv-slide button:last-child{justify-self:end}
+  .pv-slide button:disabled{visibility:hidden}
+  .pv-slide button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  .pv-photo{position:relative;isolation:isolate;container-type:inline-size;width:max(100%,max(290px,46svh)*var(--ratio));aspect-ratio:var(--ratio)}
   .pv-photo img{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
   .pv-stick{position:sticky;top:0;z-index:5;background:var(--cream);display:grid;gap:.75rem;padding:.3rem 0;min-width:0}
   .pv-spot{position:absolute;transform:translate(-50%,-50%);border:4px solid transparent;border-radius:16px;background:none;padding:0;cursor:pointer}
-  .pv-mark{position:absolute;z-index:99;pointer-events:none}
-  .pv-mark i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
+  .pv-mark{position:absolute;pointer-events:none}
+  .pv-mark i{z-index:101;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14183d}
   .pv-spot[aria-pressed=true]{border-color:#ffce47;background:rgba(255,206,71,.28)}
   .pv-spot:focus-visible{outline:4px solid #14183d;outline-offset:2px}
   .pv-spot.done{cursor:default}
   .pv-mark.done i{width:30px;height:30px;background:#7adc5a;display:grid;place-items:center;font:900 15px/1 'DM Sans',sans-serif;color:#14183d;font-style:normal}
-  .pv-mark b{display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
+  .pv-mark b{z-index:100;display:none;position:absolute;left:0;top:20px;transform:translateX(-50%);white-space:nowrap;background:#fff5df;color:#14183d;border-radius:999px;padding:3px 9px;font-size:13px}
   @container (min-width:780px){.pv-mark.done b{display:block;font-size:11.5px;padding:2px 7px}}
   @container (min-width:900px){.pv-mark.done b{font-size:13px;padding:3px 9px}}
   .pv-spot.flash{border-color:#ff3d8f;animation:pvFlash .6s 5}
@@ -71,7 +80,7 @@ const css = `
   @media (orientation:landscape){
     .pv-match{max-width:1500px;height:100vh;height:100svh;padding:.7rem 1rem;grid-template-columns:minmax(0,1fr) clamp(290px,27vw,380px);grid-template-rows:auto auto minmax(0,1fr);gap:.6rem 1rem;overflow:hidden}
     .pv-stick{display:contents}
-    .pv-scroll{grid-column:1;grid-row:1/-1;align-self:center}
+    .pv-view{grid-column:1;grid-row:1/-1;align-self:center}
     .pv-photo{width:min(100%,(100svh - 1.4rem)*var(--ratio));margin:0 auto}
     .pv-top,.pv-say,.pv-bank,.pv-match>.pv-send{grid-column:2}
     .pv-top{grid-row:1}.pv-say{grid-row:2;min-height:5.2em}
@@ -82,7 +91,8 @@ const css = `
     .pv-match{grid-template-columns:minmax(0,1fr) 190px}
     .pv-top{gap:.4rem;font-size:.8rem}
     .pv-say{min-height:0;font-size:.85rem;padding:.35rem .6rem}
-    .pv-photo{width:max(100%,(100svh - 1.4rem)*var(--ratio))}
+    .pv-view{gap:.3rem}.pv-slide button{min-height:36px}
+    .pv-photo{width:max(100%,(100svh - 1.4rem - 42px)*var(--ratio))}
   }
   @media (prefers-reduced-motion:reduce){.pv-dark,.pv-spot.flash,.pv-opt.mine,.pv-find button.mine{animation:none}}
 `;
@@ -91,7 +101,9 @@ export const PictureStyle = () => <style>{css}</style>;
 const useClip = () => "pv" + useId().replace(/[^a-z0-9]/gi, "");
 
 const rect = ([x, y, w, h], r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-const outline = (w) => (w.poly ? `M${w.poly.map(p => p.join(" ")).join("L")}z` : rect(w.box, Math.min(26, w.box[3] / 4)));
+const partsOf = (w) => w.parts || [w.box];
+const outline = (w) => (w.poly ? `M${w.poly.map(p => p.join(" ")).join("L")}z` : partsOf(w).map(b => rect(b, Math.min(26, b[2] / 4, b[3] / 4))).join(""));
+export const fullName = (q) => <>{q.answer}{q.also && <span style={{ fontSize: "0.62em", fontWeight: 700 }}> (or {q.also})</span>}</>;
 const viewOf = (w) => w.view || w.box;
 
 // One thing cut out of the big photo. Some things need their neighbours in the
@@ -105,7 +117,7 @@ export function CloseUp({ q, word = q.answer, alt = "" }) {
       <clipPath id={id}><path d={frame} /></clipPath>
       <g clipPath={`url(#${id})`}>
         <image href={photo} width={size[0]} height={size[1]} />
-        {(w.view || w.poly) && <><path fillRule="evenodd" d={frame + outline(w)} fill="#0f1226" opacity=".5" /><path className="pv-ring" d={outline(w)} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 4 }} /></>}
+        {(w.view || w.poly || w.parts) && <><path fillRule="evenodd" d={frame + outline(w)} fill="#0f1226" opacity=".5" /><path className="pv-ring" d={outline(w)} vectorEffect="non-scaling-stroke" style={{ strokeWidth: 4 }} /></>}
       </g>
     </svg>
   );
@@ -145,7 +157,7 @@ export function HostPictureReveal({ q }) {
     <div className="sa-anim-pop">
       <PictureStyle />
       <Scene q={q} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "50vh", aspectRatio: PICTURE_LEVELS[q.level].size.join("/"), margin: "0 auto" }} />
-      <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2rem,4.6vw,3.8rem)", lineHeight: 1.05, margin: "0.9rem 0 0.4rem" }}>{q.answer}</h1>
+      <h1 style={{ fontFamily: "'Fraunces',serif", fontWeight: 900, fontSize: "clamp(2rem,4.6vw,3.8rem)", lineHeight: 1.05, margin: "0.9rem 0 0.4rem" }}>{fullName(q)}</h1>
       <p style={{ fontSize: "clamp(1.1rem,1.9vw,1.55rem)", lineHeight: 1.4 }}>{q.def}</p>
       <p style={{ fontSize: "clamp(1.1rem,1.9vw,1.55rem)", lineHeight: 1.4, fontStyle: "italic" }}>{q.explanation}</p>
     </div>
@@ -208,10 +220,47 @@ export function PictureMatch({ questions, onFinish, onExit }) {
   const scroller = useRef(null);
   const finished = done.length === questions.length;
 
-  useEffect(() => { // start in the middle of the photo on a phone
+  // On a small screen only part of the photo shows. Keep track of which part, so the
+  // buttons can say how many things are still hidden on each side.
+  const [seen, setSeen] = useState({ from: 0, to: 1 });
+  const canSlide = seen.to - seen.from < 0.99;
+  const look = () => {
     const el = scroller.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    if (el) setSeen({ from: el.scrollLeft / el.scrollWidth, to: (el.scrollLeft + el.clientWidth) / el.scrollWidth });
+  };
+  const gliding = useRef(0);
+  const stopGlide = () => { cancelAnimationFrame(gliding.current); gliding.current = 0; };
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const el = scroller.current;
+    if (!el) return;
+    const watch = new ResizeObserver(look);
+    watch.observe(el); watch.observe(el.firstElementChild);
+    // Start by sliding across the whole photo and back to the left, so students see that it moves
+    const max = el.scrollWidth - el.clientWidth;
+    if (max > 4 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let start;
+      const step = (now) => {
+        start ??= now + 500;
+        const t = Math.min(1, Math.max(0, now - start) / 2600);
+        el.scrollLeft = max * (1 - Math.cos(t * 2 * Math.PI)) / 2;
+        gliding.current = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      gliding.current = requestAnimationFrame(step);
+    }
+    return () => { watch.disconnect(); stopGlide(); };
   }, []);
+  const hidden = (test) => spots.filter(q => {
+    const t = pictureWord(q), b = partsOf(t)[0];
+    return !done.includes(q.answer) && test((t.dot ? t.dot[0] : b[0] + b[2] / 2) / W);
+  }).length;
+  const moreLeft = hidden(x => x < seen.from + 0.01), moreRight = hidden(x => x > seen.to - 0.01);
+  const atLeft = seen.from < 0.005, atRight = seen.to > 0.995;
+  const slide = (way) => {
+    stopGlide();
+    const el = scroller.current;
+    el.scrollBy({ left: way * el.clientWidth * 0.7, behavior: "smooth" });
+  };
 
   const check = (w, s) => {
     setWord(null); setSpot(null);
@@ -228,6 +277,7 @@ export function PictureMatch({ questions, onFinish, onExit }) {
     setSay({ ok: false, title: "Here is some help.", text: `Look at the pink box. That is the ${w}.` });
     setWord(w);
     setFlash(w);
+    stopGlide();
     const el = scroller.current, [x, , bw] = pictureWord(questions[0], w).box;
     el?.scrollTo({ left: ((x + bw / 2) / W) * el.scrollWidth - el.clientWidth / 2, behavior: "smooth" });
   };
@@ -241,27 +291,34 @@ export function PictureMatch({ questions, onFinish, onExit }) {
         <span>{done.length} of {questions.length} matched</span>
       </div>
       <div className="pv-stick">
-      <div className="pv-scroll" ref={scroller}>
+      <div className={"pv-view" + (canSlide && !atLeft ? " left" : "") + (canSlide && !atRight ? " right" : "")}>
+      <div className="pv-scroll" ref={scroller} onScroll={look} onPointerDown={stopGlide} onTouchStart={stopGlide} onWheel={stopGlide}>
         <div className="pv-photo" style={{ "--ratio": W / H }}>
           <img src={photo} alt="" />
           {spots.map((q, i) => {
-            const thing = pictureWord(q), [x, y, w, h] = thing.box, a = q.answer, ok = done.includes(a);
-            const [dx, dy] = thing.dot || [x + w / 2, y + h / 2];
+            const thing = pictureWord(q), [bx, by, bw, bh] = partsOf(thing)[0], a = q.answer, ok = done.includes(a);
+            const [dx, dy] = thing.dot || [bx + bw / 2, by + bh / 2];
             // smaller things sit on top, so the drain can be tapped inside the sink
-            const layer = spots.filter(o => { const b = pictureWord(o).box; return b[2] * b[3] > w * h; }).length + 1;
+            const layer = spots.filter(o => { const b = pictureWord(o).box; return b[2] * b[3] > thing.box[2] * thing.box[3]; }).length + 1;
             return (<Fragment key={a}>
-              <button className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
+              {partsOf(thing).map(([x, y, w, h], part) => <button key={part} className={"pv-spot" + (ok ? " done" : "") + (flash === a ? " flash" : "")} disabled={ok} aria-pressed={spot === a}
                 aria-label={ok ? a : `Thing ${i + 1} in the photo`} onClick={() => tapSpot(a)}
-                style={{ zIndex: layer, left: `${(x + w / 2) / W * 100}%`, top: `${(y + h / 2) / H * 100}%`, width: `max(40px,${w / W * 100}%)`, height: `max(40px,${h / H * 100}%)`,
-                  ...(thing.poly ? { clipPath: `polygon(${thing.poly.map(([px, py]) => `${(px - x) / w * 100}% ${(py - y) / h * 100}%`).join()})` } : {}) }} />
+                style={{ zIndex: layer, left: `${(x + w / 2) / W * 100}%`, top: `${(y + h / 2) / H * 100}%`, width: `max(32px,${w / W * 100}%)`, height: `max(32px,${h / H * 100}%)`,
+                  ...(thing.poly ? { clipPath: `polygon(${thing.poly.map(([px, py]) => `${(px - x) / w * 100}% ${(py - y) / h * 100}%`).join()})` } : {}) }} />)}
               <span className={"pv-mark" + (ok ? " done" : "")} aria-hidden="true" style={{ left: `${dx / W * 100}%`, top: `${dy / H * 100}%` }}><i>{ok ? "✓" : ""}</i>{ok && <b>{a}</b>}</span>
             </Fragment>);
           })}
         </div>
       </div>
+      {canSlide && <div className="pv-slide">
+        <button disabled={atLeft} onClick={() => slide(-1)} aria-label={`Slide the photo left. ${moreLeft} more to find there.`}>← {moreLeft > 0 && `${moreLeft} more`}</button>
+        <span>Swipe the photo</span>
+        <button disabled={atRight} onClick={() => slide(1)} aria-label={`Slide the photo right. ${moreRight} more to find there.`}>{moreRight > 0 && `${moreRight} more`} →</button>
+      </div>}
+      </div>
       <div className={"pv-say" + (say ? (say.ok ? " ok" : " no") : "")} aria-live="polite">
         {word && !flash ? <span>Now tap the <b>{word}</b> in the photo.</span> : spot ? <span>Now choose the word for it.</span>
-          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo. On a small screen, swipe the photo to see more.</span>}
+          : say ? <span><b>{say.title}</b> {say.text}</span> : <span>Tap a word, then tap it in the photo.</span>}
       </div>
       </div>
       {finished
@@ -282,10 +339,36 @@ export function PictureReview({ questions, missed = [], title = "Your picture re
         {list.map(q => (
           <li key={q.answer}>
             <div className="pv-pic"><CloseUp q={q} alt={q.answer} /></div>
-            <div>{isMissed(q) && <em>Practise this one</em>}<h3>{q.answer}</h3><p>{q.def}</p><p>{q.explanation}</p></div>
+            <div>{isMissed(q) && <em>Practise this one</em>}<h3>{fullName(q)}</h3><p>{q.def}</p><p>{q.explanation}</p></div>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+// ─── Picture study sheet (PDF): every word in the level, missed words first ──
+const shapeOf = (w) => ({ view: viewOf(w), outline: outline(w), marked: !!(w.view || w.poly || w.parts) });
+export function StudySheetButton({ level, missed = [] }) {
+  const [state, setState] = useState("ready");
+  const save = async () => {
+    setState("busy");
+    try {
+      const url = URL.createObjectURL(await makeStudySheet({ level, missed: missed.map(q => q.answer), shapeOf }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${PICTURE_LEVELS[level].label.replace(/['’]/g, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-|-$/g, "")}-study-sheet.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000); // phones may still be asking where to save it
+      setState("ready");
+    } catch { setState("failed"); }
+  };
+  return (
+    <div style={{ marginBottom: "0.9rem" }}>
+      <button className="btn btn-gold btn-full" style={{ color: "var(--on-light)", borderColor: "var(--on-light)" }} disabled={state === "busy"} onClick={save}>
+        {state === "busy" ? "Making your study sheet…" : "⬇ Download picture study sheet (PDF)"}
+      </button>
+      {state === "failed" && <p role="alert" style={{ marginTop: "0.5rem" }}>Sorry, that didn't work. Check your internet connection and try again.</p>}
+    </div>
   );
 }
